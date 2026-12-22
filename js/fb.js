@@ -1,6 +1,6 @@
 // 주인 로그인과 서랍 자료 읽기. 책장·시간표 앱과 같은 Firebase 프로젝트의 users/{주인uid}/geulgam 하나만 읽는다.
 // 서랍은 읽기만 한다. 자료는 PC의 tools/upload.js가 볼트에서 만들어 올린다.
-// 신문만 예외로 users/{주인uid}/press의 반응·글감 보내기와 쪽지함(ideas) 새 쪽지를 쓴다(맨 아래 pressSource, 2026-12-22).
+// 신문만 예외로 users/{주인uid}/press의 반응·글감 보내기를 쓴다(맨 아래 pressSource, 2026-12-22).
 // 로그인 방식은 책장 앱(js/fb.js)과 같다: 브라우저는 팝업, 홈 화면 앱은 구글 로그인 페이지로 이동했다가 #id_token으로 돌아온다.
 const OWNER_UID = 'uPzJdaRI9JSHxy0IX0PyUMeXR963';
 const V = '10.12.0';
@@ -104,13 +104,5 @@ export function pressSource() {
     sent: () => read('press/toGeulgam'),
     setMark: (id, art, v) => write(`press/marks/${id}/${art}`, v),
     setGeul: (key, v) => write(`press/toGeulgam/${key}`, v),
-    // 없을 때만 만든다(쪽지함 fb.js create와 같음): 다시 눌러도 쪽지가 둘이 되거나 답장을 덮지 않게.
-    // 끊겼을 때 넣은 옛 글이 먼저 올라가 있으면, 아직 새 쪽지일 때만 고쳐 쓴 글로 맞춘다.
-    addIdea: async (id, item) => {
-      const s = await load(), r = at(s, `ideas/${id}`);
-      const res = await s.dbM.runTransaction(r, (cur) => (cur === null ? item : undefined), { applyLocally: false });
-      const cur = res.snapshot.val();
-      if (!res.committed && cur && cur.t !== item.t && cur.st === 'new') await s.dbM.update(r, { t: item.t });
-    },
   };
 }
