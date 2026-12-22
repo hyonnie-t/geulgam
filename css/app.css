@@ -145,6 +145,14 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 var(--space-3) var(--space-
 .gsc-card .why a { color: inherit; }
 .gsc-card .q b { color: var(--ink); font-weight: 600; }
 .gsc-card .ghost { justify-self: start; margin-top: var(--space-1); }
+.gsc-watch { margin-top: var(--space-2); font-size: 14px; }
+.gsc-watch summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; color: var(--ink); font-weight: 600; }
+.gsc-watch summary::after { content: '▾'; margin-left: var(--space-1); }
+.gsc-watch[open] summary::after { content: '▴'; }
+.gsc-watch summary::-webkit-details-marker { display: none; }
+.gsc-watch ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.gsc-watch li a { display: block; color: var(--ink); line-height: 1.5; }
+.gsc-watch li span { font-size: 13px; color: var(--soft); }
 
 /* ---------- 이번 주 글감 ---------- */
 .week { margin-bottom: var(--space-4); }

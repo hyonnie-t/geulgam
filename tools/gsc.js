@@ -5,6 +5,7 @@
 //   node tools/gsc.js login        브라우저가 열리면 서치콘솔 주인 계정으로 허락(한 번만). 열쇠는 PC마다 %USERPROFILE%\claude-mcp\search-console\token.json
 //   node tools/gsc.js sites        이 계정으로 볼 수 있는 속성 목록
 //   node tools/gsc.js --write      최근 90일 자료를 searchconsole.local.json(캐시, gitignore)에 저장. 같은 날 다시 부르지 않음(--force로 무시)
+//   node tools/gsc.js fixed <글 주소> [YYYY-MM-DD]   고친 글로 적음(날짜 없으면 오늘). 4주 동안 «손볼 글»에서 빠지고, 뒤엔 고친 다음 날부터의 숫자로 다시 잰다
 //   node tools/gsc.js --report     캐시로 분석 요약(숫자·검색어만 출력, 노트 내용 없음)
 //
 // 열쇠·토큰 값은 출력하지 않는다. 클라이언트는 구글 MCP와 같은 것(~/claude-mcp/google-mcp/credentials.json)을 읽기만 한다.
@@ -96,7 +97,31 @@ async function pickSite(tok) {
 }
 
 const ymd = (d) => d.toISOString().slice(0, 10);
-const { normUrl } = require('./gsccache.js'); // 주소 맞추기는 gsccache 한 곳
+const { normUrl, loadFixed, FIXED, WATCH_DAYS, addDays } = require('./gsccache.js'); // 주소 맞추기·고친 글 장부는 gsccache 한 곳
+
+function markFixed(u, d) {
+  const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); // 한국 날짜
+  d = d || today;
+  if (!/^https?:\/\//.test(u || '')) throw new Error('글 주소(https://…)를 넣어 주세요');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d)) || d > today) throw new Error('날짜는 오늘까지의 YYYY-MM-DD로 넣어 주세요');
+  const k = normUrl(u), c = loadCache();
+  // /숫자 주소로 적으면 서치콘솔의 /entry/ 주소와 안 맞아 카드가 안 빠진다
+  if (c && !Object.keys(c.pages).some((x) => normUrl(x) === k)) console.log('⚠ 서치콘솔 자료에 없는 주소예요. 블로그에 보이는 /entry/ 주소인지 확인하세요: ' + k);
+  const j = fs.existsSync(FIXED) ? JSON.parse(fs.readFileSync(FIXED, 'utf8')) : { fixed: [] };
+  j.fixed = j.fixed.filter((x) => normUrl(x.u) !== k).concat({ u, d });
+  fs.writeFileSync(FIXED, JSON.stringify(j, null, 1));
+  console.log(`고친 글로 적음: ${k} · ${d} · ${addDays(d, WATCH_DAYS)}까지 자료가 차면 다시 잼`);
+}
+
+const r1 = (x) => Math.round(x * 10) / 10;
+const row = (r) => ({ c: r.clicks, i: r.impressions, pos: r1(r.position) });
+function toPages(byPage, byPQ) {
+  const pages = {};
+  for (const r of byPage) pages[r.keys[0]] = { ...row(r), q: [] };
+  for (const r of byPQ) { const p = pages[r.keys[0]]; if (p) p.q.push({ q: r.keys[1], ...row(r) }); }
+  for (const p of Object.values(pages)) p.q.sort((a, b) => b.i - a.i), p.q = p.q.slice(0, 15);
+  return pages;
+}
 
 async function write(force) {
   const today = ymd(new Date());
@@ -110,16 +135,18 @@ async function write(force) {
     startDate: ymd(start), endDate: ymd(end), dimensions, rowLimit, dataState: 'final',
   }).then((j) => j.rows || []);
   const [byPage, byPQ, byQuery, byDate, byDevice] = [await q(['page']), await q(['page', 'query']), await q(['query']), await q(['date']), await q(['device'])];
-  const r1 = (x) => Math.round(x * 10) / 10;
-  const row = (r) => ({ c: r.clicks, i: r.impressions, pos: r1(r.position) });
-  const pages = {};
-  for (const r of byPage) pages[r.keys[0]] = { ...row(r), q: [] };
-  for (const r of byPQ) { const p = pages[r.keys[0]]; if (p) p.q.push({ q: r.keys[1], ...row(r) }); }
-  for (const p of Object.values(pages)) p.q.sort((a, b) => b.i - a.i), p.q = p.q.slice(0, 15);
+  // 고친 글은 «고친 다음 날부터» 숫자를 따로 받는다(고친 날마다 한 번)
+  const since = {}, S = ymd(start), E = ymd(end);
+  for (const d of new Set(loadFixed().values())) {
+    if (d < S || E < addDays(d, WATCH_DAYS)) continue;
+    const g = (dimensions) => api(tok, 'POST', `${SITES}/${encodeURIComponent(site)}/searchAnalytics/query`, { startDate: addDays(d, 1), endDate: E, dimensions, rowLimit: 5000, dataState: 'final' }).then((j) => j.rows || []);
+    since[d] = toPages(await g(['page']), await g(['page', 'query']));
+  }
+  const pages = toPages(byPage, byPQ);
   const cache = {
     v: 1, at: today, site, start: ymd(start), end: ymd(end),
     total: byDate.reduce((s, r) => ({ c: s.c + r.clicks, i: s.i + r.impressions }), { c: 0, i: 0 }),
-    pages, queries: byQuery.map((r) => ({ q: r.keys[0], ...row(r) })).sort((a, b) => b.i - a.i).slice(0, 300),
+    pages, since, queries: byQuery.map((r) => ({ q: r.keys[0], ...row(r) })).sort((a, b) => b.i - a.i).slice(0, 300),
     days: byDate.map((r) => ({ d: r.keys[0], c: r.clicks, i: r.impressions })),
     device: byDevice.map((r) => ({ k: r.keys[0], ...row(r) })),
   };
@@ -153,7 +180,7 @@ function report() {
 module.exports = { loadCache, CACHE };
 if (require.main === module) {
   const a = process.argv.slice(2);
-  const run = a[0] === 'login' ? login() : a[0] === 'sites' ? accessToken().then((t) => api(t, 'GET', SITES)).then((j) => (j.siteEntry || []).forEach((s) => console.log(s.siteUrl, s.permissionLevel)))
-    : a.includes('--write') ? write(a.includes('--force')) : a.includes('--report') ? Promise.resolve(report()) : Promise.resolve(console.log('쓰는 법: login | sites | --write [--force] | --report'));
+  const run = a[0] === 'fixed' ? Promise.resolve().then(() => markFixed(a[1], a[2])) : a[0] === 'login' ? login() : a[0] === 'sites' ? accessToken().then((t) => api(t, 'GET', SITES)).then((j) => (j.siteEntry || []).forEach((s) => console.log(s.siteUrl, s.permissionLevel)))
+    : a.includes('--write') ? write(a.includes('--force')) : a.includes('--report') ? Promise.resolve(report()) : Promise.resolve(console.log('쓰는 법: login | sites | fixed <주소> [날짜] | --write [--force] | --report'));
   run.catch((e) => { console.error('멈춤:', e.message); process.exit(1); });
 }
