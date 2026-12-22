@@ -1,0 +1,140 @@
+/* 📰 신문 화면 (2026-12-22). 지면 구성·글꼴·숫자 그림은 시안대로, 색은 글감 서랍의 보라·버터·민트·코랄 */
+@font-face { font-family: GyunMyeongjo; font-weight: 700; font-display: swap; src: url(https://cdn.jsdelivr.net/gh/Project-Noonnu/2611080026@gyunmyeongjo-regular/gyunmyeongjo-regular/GyunMyeongjo-Bold.woff2) format('woff2'); }
+@font-face { font-family: Pretendard; font-weight: 100 900; font-display: swap; src: url(https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/woff2/PretendardVariable.woff2) format('woff2'); }
+
+/* ---------- 서랍 / 신문 바꾸기 ---------- */
+.views { display: flex; width: max-content; margin: 0 auto var(--space-3); padding: var(--space-1); gap: var(--space-1); background: var(--paper); border: 1.5px solid var(--line); border-radius: 999px; }
+.views button { min-height: 40px; padding: 0 var(--space-4); border: 0; border-radius: 999px; background: transparent; cursor: pointer; display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; transition: background .2s ease-out, color .2s ease-out; }
+.views [aria-current] { background: var(--ink); color: var(--paper); }
+.np-new { width: 8px; height: 8px; border-radius: 50%; background: var(--old); }
+body[data-view="press"]:has(#press:not([hidden])) #stamp { display: none; }
+
+/* ---------- 신문 색(서랍 색에서 뽑음) ---------- */
+#press, #np-note {
+  --np-lead: #4a3784; --np-lead-ink: #fff; --np-lead-soft: #e2d9ff; --np-dot: #8f7ecb;
+  --np-hot: #f5dc7a; --np-hot-ink: #2f2940;
+  --np-tint: color-mix(in srgb, var(--accent) 12%, var(--paper));
+  --np-warn: color-mix(in srgb, var(--pub) 26%, var(--paper));
+  --np-use: color-mix(in srgb, var(--draft) 30%, var(--paper));
+  --np-head: GyunMyeongjo, 'Nanum Myeongjo', Batang, serif;
+  font-family: Pretendard, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; line-height: 1.7;
+}
+#press h2, #press h3 { font-family: var(--np-head); font-weight: 700; text-wrap: balance; }
+.np-status { color: var(--soft); font-size: 14px; margin-bottom: var(--space-3); text-align: center; }
+.np-status .np-btn { margin-left: var(--space-2); }
+.np-sheet { max-width: 1080px; margin: 0 auto; background: var(--paper); padding: var(--space-5) var(--space-5) var(--space-6); }
+.np-sheet:empty { display: none; }
+.np-empty { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-6) 0; text-align: center; }
+.np-empty img { border-radius: var(--radius); }
+.np-empty h2 { font-size: 1.5rem; }
+
+/* 제호 */
+.np-mast { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-3); padding-bottom: var(--space-3); }
+.np-name { grid-column: 2; font-size: clamp(3rem, 9vw, 6rem); line-height: 1.1; letter-spacing: -.02em; white-space: nowrap; }
+.np-motto { font-size: .9rem; color: var(--soft); line-height: 1.5; }
+.np-stamp { justify-self: end; width: 80px; height: 96px; background: var(--np-hot); color: var(--np-hot-ink); display: grid; place-content: center; text-align: center; transform: rotate(4deg); font-weight: 700; font-size: .85rem; line-height: 1.3; outline: 3px dotted var(--paper); outline-offset: -2px; }
+.np-stamp strong { font: 700 1.7rem/1.1 var(--np-head); display: block; white-space: nowrap; }
+.np-strip { display: flex; justify-content: space-between; gap: var(--space-3); border-block: 2px solid var(--ink); padding: var(--space-2) 0; font-size: .9rem; }
+
+/* 머리기사 */
+.np-lead { background: var(--np-lead); color: var(--np-lead-ink); margin-top: var(--space-4); padding: var(--space-5); display: grid; grid-template-columns: 1.25fr 1fr; gap: var(--space-5); align-items: center; }
+.np-lead h3 { font-size: clamp(2rem, 4.6vw, 3.4rem); line-height: 1.22; letter-spacing: -.02em; }
+.np-lead .np-deck { margin-top: var(--space-3); color: var(--np-lead-soft); font-size: 1.08rem; }
+.np-fig { margin: 0; }
+.np-dots { display: grid; grid-template-columns: repeat(10, 1fr); gap: var(--space-2); }
+.np-dots i { aspect-ratio: 1; border-radius: 50%; background: var(--np-dot); }
+.np-dots i.yes { background: var(--np-hot); }
+.np-lead figcaption { font-size: .92rem; line-height: 1.55; margin-top: var(--space-3); color: var(--np-lead-soft); }
+.np-lead figcaption strong { color: var(--np-lead-ink); }
+.np-cols { columns: 3; column-gap: var(--space-5); column-rule: 1px solid var(--line); margin-top: var(--space-4); }
+.np-cols p + p, .np-body p + p { margin-top: var(--space-3); }
+.np-cols > p:first-child::first-letter { font: 700 3.3rem/1 var(--np-head); float: left; padding-right: var(--space-2); color: var(--accent); }
+
+/* 아래 기사들 */
+.np-two { display: grid; grid-template-columns: 1fr 1fr; margin-top: var(--space-5); border-top: 2px solid var(--ink); }
+.np-two > article { min-width: 0; padding: var(--space-4) var(--space-4) 0 0; }
+.np-two > article:nth-child(even) { padding: var(--space-4) 0 0 var(--space-4); border-left: 1px solid var(--line); }
+.np-two h3 { font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.3; }
+.np-two .np-deck { color: var(--soft); margin-top: var(--space-2); }
+.np-body { margin-top: var(--space-3); }
+.np-two .np-fig { margin-top: var(--space-3); background: var(--np-tint); padding: var(--space-4); min-height: 208px; display: grid; align-content: center; gap: var(--space-3); }
+.np-two figcaption { font-size: .88rem; color: var(--soft); }
+.np-bar { display: flex; align-items: center; gap: var(--space-2); }
+/* 화살표 모양 막대: 값이 작아도 글자가 잘리지 않게 min-width를 둔다 */
+.np-bar b { flex: none; min-width: max-content; height: 48px; display: flex; align-items: center; padding: 0 var(--space-4) 0 var(--space-3); font: 700 1.6rem/1 var(--np-head); white-space: nowrap; color: var(--np-lead-ink); background: var(--np-lead); clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 50%, calc(100% - 20px) 100%, 0 100%); }
+.np-bar.hot b { background: var(--np-hot); color: var(--np-hot-ink); }
+.np-bar span { font-size: .9rem; line-height: 1.4; min-width: 0; }
+.np-lead .np-bar + .np-bar { margin-top: var(--space-2); }
+.np-lead .np-bar b { background: var(--np-lead-soft); color: var(--np-hot-ink); }
+.np-lead .np-bar.hot b { background: var(--np-hot); }
+.np-nums { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-3); align-items: center; }
+.np-nums span { line-height: 1.5; }
+.np-nums b { font: 700 1.9rem/1.2 var(--np-head); color: var(--accent); white-space: nowrap; }
+.np-lead .np-nums b { color: var(--np-hot); }
+
+.np-box { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--np-warn); break-inside: avoid; }
+.np-box.use { background: var(--np-use); }
+.np-box h4 { margin: 0 0 var(--space-2); font-size: 1.05rem; line-height: 1.35; }
+.np-box ul, .np-box ol { margin: 0; padding-left: 1.2em; }
+.np-box li + li { margin-top: var(--space-1); }
+.np-box ul + p, .np-box ol + p { margin-top: var(--space-2); }
+.np-src { margin-top: var(--space-3); font-size: .9rem; color: var(--soft); }
+.np-src summary { min-height: 32px; display: flex; align-items: center; cursor: pointer; }
+.np-src summary::before { content: '＋'; margin-right: var(--space-2); }
+.np-src[open] summary::before { content: '－'; }
+.np-src ul { margin: 0; padding-left: 1.2em; }
+
+/* 기사 밑 단추 */
+.np-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.np-btn { min-height: 40px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; font-size: .92rem; line-height: 1.2; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; text-decoration: none; transition: transform .15s var(--ease-pop), background .15s ease-out; }
+.np-btn:hover { border-color: var(--accent); }
+.np-btn:active { transform: scale(.95); }
+.np-btn[aria-pressed=true] { background: var(--np-tint); border-color: var(--accent); font-weight: 700; }
+.np-btn:disabled { color: var(--soft); cursor: default; border-style: dashed; }
+.np-dig { background: var(--np-hot); border-color: var(--np-hot); color: var(--np-hot-ink); font-weight: 700; }
+
+.np-next { margin-top: var(--space-5); border-top: 2px solid var(--ink); padding-top: var(--space-4); display: flex; justify-content: space-between; align-items: center; gap: var(--space-3) var(--space-4); flex-wrap: wrap; }
+.np-next h3, .np-old h3 { font-size: 1.5rem; line-height: 1.3; }
+.np-old { margin-top: var(--space-5); }
+.np-old p { color: var(--soft); margin-top: var(--space-2); }
+.np-old ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.np-old li { border-top: 1px solid var(--line); }
+.np-old button { width: 100%; min-height: 48px; padding: var(--space-2) 0; border: 0; background: none; text-align: left; cursor: pointer; display: flex; flex-wrap: wrap; gap: 0 var(--space-3); align-items: baseline; }
+.np-old .np-d { color: var(--soft); font-size: .9rem; }
+.np-old .np-t { font-weight: 700; }
+.np-old button:hover .np-t { text-decoration: underline; }
+
+/* 쪽지 창 */
+.np-form { padding: var(--space-4); display: grid; gap: var(--space-3); }
+.np-form h2 { font-size: 20px; line-height: 1.35; }
+.np-form textarea { width: 100%; min-height: 128px; padding: var(--space-3); border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: inherit; font: inherit; font-size: 16px; resize: vertical; }
+.np-form .np-acts { margin: 0; }
+.np-msg { color: var(--soft); font-size: 14px; }
+.np-msg:empty { display: none; }
+
+@media (max-width: 860px) { .np-cols { columns: 2; } }
+@media (max-width: 640px) {
+  .np-sheet { margin-inline: calc(var(--space-3) * -1); padding: var(--space-4) var(--space-3) var(--space-5); }
+  .np-mast { grid-template-columns: 1fr auto; }
+  .np-name { grid-column: 1; font-size: 3.4rem; }
+  .np-motto { display: none; }
+  .np-stamp { width: 64px; height: 80px; }
+  .np-stamp strong { font-size: 1.4rem; }
+  .np-strip { flex-wrap: wrap; gap: 0 var(--space-3); }
+  .np-strip .np-q { order: 3; flex-basis: 100%; }
+  .np-lead { grid-template-columns: 1fr; margin-inline: calc(var(--space-3) * -1); padding: var(--space-4) var(--space-3); gap: var(--space-4); }
+  .np-cols { columns: 1; }
+  .np-two { grid-template-columns: 1fr; }
+  .np-two > article, .np-two > article:nth-child(even) { padding: var(--space-4) 0 0; border-left: 0; }
+  .np-two > article + article { margin-top: var(--space-5); border-top: 1px solid var(--line); }
+  /* 폰: 할 일 셋은 한 줄에 똑같이, 반응 둘은 아랫줄(시안에서 «할 일로»만 떨어지던 것) */
+  .np-art .np-acts { display: grid; grid-template-columns: repeat(6, 1fr); }
+  .np-art .np-btn { grid-column: span 2; padding: 0 var(--space-1); }
+  .np-art .np-btn[data-np=good], .np-art .np-btn[data-np=bad] { grid-column: span 3; }
+}
+/* 지면이 나타날 때 살짝 떠오름 */
+@media (prefers-reduced-motion: no-preference) {
+  .np-mast, .np-art, .np-empty { animation: np-in .3s ease-out both; }
+  @keyframes np-in { from { opacity: 0; translate: 0 8px; } }
+}
+@media (prefers-reduced-motion: reduce) { .np-btn, .views button { transition: none; } }

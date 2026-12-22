@@ -98,6 +98,8 @@ for (const s of SOURCES) {
     if (type === '글감' && /쪽지/.test(n.origin)) n.src = '쪽지';
     // 책장 앱 «글감 서랍으로 보내기»로 고른 책(tools/shelf-inbox.js가 옮긴 글감 노트, 출처: 책장 …)
     if (type === '글감' && /책장/.test(n.origin)) n.src = '책장';
+    // 신문 기사 «글감으로»(tools/press-inbox.js가 옮긴 글감 노트, 출처: 신문 …)
+    if (type === '글감' && /^신문 /.test(n.origin)) n.src = '신문';
     const w = prop(fm, '쓸곳');
     if (w) n.where = w.split(/[,\s·]+/).filter(Boolean);
     if (!notes.has(name)) notes.set(name, n);

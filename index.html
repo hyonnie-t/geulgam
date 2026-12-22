@@ -27,6 +27,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/press.css">
 <script type="module" src="js/vendor/lucian-icons/refresh.js"></script>
 <script type="module" src="js/vendor/lucian-icons/copy.js"></script>
 <script type="module" src="js/app.js"></script>
@@ -46,6 +47,10 @@
 </header>
 
 <main id="main">
+  <nav class="views" id="views" aria-label="화면 바꾸기" hidden>
+    <button type="button" data-view="drawer">🗂️ 서랍</button>
+    <button type="button" data-view="press">📰 신문 <span class="np-new" id="np-new" hidden><span class="vh">새 호 있음</span></span></button>
+  </nav>
   <p class="stamp" id="stamp" aria-live="polite">불러오는 중…</p>
 
   <section class="gate" id="gate" hidden aria-labelledby="gate-title">
@@ -116,6 +121,11 @@
       <ul class="recent-list" id="recent-list"></ul>
     </section>
   </div>
+
+  <section id="press" aria-label="신문" hidden>
+    <p class="np-status" id="np-status" role="status" hidden></p>
+    <div class="np-sheet" id="np-sheet"></div>
+  </section>
 </main>
 
 <dialog id="detail" closedby="any" aria-labelledby="d-title">
@@ -127,6 +137,15 @@
     <form method="dialog"><button class="icon-btn close" value="" aria-label="닫기">✕</button></form>
   </div>
   <div class="d-body" id="d-body"></div>
+</dialog>
+
+<dialog id="np-note" closedby="any" aria-labelledby="np-note-title">
+  <form class="np-form" id="np-form">
+    <h2 id="np-note-title">클로드에게 쪽지</h2>
+    <textarea id="np-text" aria-labelledby="np-note-title" placeholder="궁금한 것을 적으면 쪽지함으로 들어가요"></textarea>
+    <p class="np-msg" id="np-msg" role="status"></p>
+    <div class="np-acts"><button type="submit" class="np-btn np-dig" id="np-send">쪽지 넣기</button><button type="button" class="np-btn" id="np-close">닫기</button></div>
+  </form>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

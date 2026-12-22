@@ -1,13 +1,14 @@
 // 글감 서랍 화면 (2026-11-14). 앱은 보기만 한다. 상태를 바꾸는 곳은 옵시디언 노트의 «글감:» 속성이다.
 // 자료 받는 곳: ?demo=1 → demo/drawer.json / 내 PC(localhost) → drawer.local.json / 그 밖 → 주인 로그인 뒤 Firebase
 import * as fb from './fb.js';
+import { initPress, connectPress, openPress, forgetPress, pressOffline, memorySource } from './press.js';
 
 const STAGES = [
   { key: '글감', label: '글감', emoji: '💡', empty: '꺼내 둔 글감이 없어요. 월요일마다 «이번 주 글감» 3개가 들어와요.' },
   { key: '초안', label: '초안', emoji: '✏️', empty: '쓰는 중인 글이 없어요. 옵시디언에서 그 노트에 «글감: 초안»을 적으면 여기로 와요.' },
   { key: '발행', label: '발행', emoji: '📮', empty: '최근 60일에 나간 글과 이어진 노트가 없어요.' },
 ];
-const SRC_EMOJI = { 책: '📚', 수업: '🏫', 대학원: '🎓', 오데이: '🎙️', 메일: '📮', 쪽지: '💌', 책장: '📚', 임시저장: '✍️', 수신함: '📥', 개인: '🌿', 업무: '🗂️' };
+const SRC_EMOJI = { 책: '📚', 수업: '🏫', 대학원: '🎓', 오데이: '🎙️', 메일: '📮', 쪽지: '💌', 책장: '📚', 신문: '📰', 임시저장: '✍️', 수신함: '📥', 개인: '🌿', 업무: '🗂️' };
 const TISTORY_WRITE = 'https://0hyonnie.tistory.com/manage/newpost';
 // 임시저장본 한 줄 요약: «3,467자 · ★ 채울 곳 3 · ☆ 확인 5»
 const draftLine = (d) => [`${Number(d.chars || 0).toLocaleString('ko-KR')}자`, d.fill ? `★ 채울 곳 ${d.fill}` : '', d.guess ? `☆ 확인 ${d.guess}` : '', d.updated ? `${fmtDay(d.updated)} 고침` : ''].filter(Boolean).join(' · ');
@@ -47,23 +48,37 @@ async function start() {
   $('#signin').addEventListener('click', onSignIn);
   $('#signout').addEventListener('click', onSignOut);
   setupDialog();
+  setupViews();
   registerSW();
 
-  if (params.has('demo')) return show(await getJSON('demo/drawer.json'), '연습 자료');
+  if (params.has('demo')) {
+    show(await getJSON('demo/drawer.json'), '연습 자료');
+    return connectPress(memorySource(await getJSON('demo/press.json'), '연습 신문이에요. 단추를 눌러도 저장되지 않아요.', params.get('press') || ''), viewIssue());
+  }
   if (isLocal && !params.has('fb')) {
     const local = await getJSON('drawer.local.json').catch(() => null);
-    if (local) return show(local, '내 PC 자료');
+    if (local) {
+      show(local, '내 PC 자료');
+      return connectPress(memorySource(await getJSON('press.local.json').catch(() => null), '내 PC 자료예요. 단추를 눌러도 저장되지 않아요.'), viewIssue());
+    }
   }
   // 로그인했던 기기면 지난 자료를 먼저 보여 주고 새 자료로 바꾼다
   const cached = fb.wasOwner() ? readCache() : null;
-  if (cached) show(cached, '지난번 받은 자료');
+  if (cached) { show(cached, '지난번 받은 자료'); if (viewName() === 'press') openPress(viewIssue()); }
   const tok = fb.takeIdToken();
   if (tok) {
     try { const u = await fb.finishRedirect(tok); if (!u) return gate('효니 계정이 아니라 열 수 없어요.'); } catch (e) { return gate('로그인을 마치지 못했어요. 다시 눌러 주세요.'); }
   }
+  // 로그인 확인이 실패하거나 15초를 넘기면(인터넷 끊김) 기다리게만 두지 않고 알린다. 뒤늦게 확인되면 그대로 이어진다
+  const late = () => { if (!data) stamp('로그인을 확인하지 못했어요. 인터넷을 확인하고 새로고침해 주세요.'); applyView(); pressOffline(); };
+  const timer = setTimeout(late, 15000);
   fb.watchAuth(async (user) => {
-    if (!fb.isOwner(user)) { if (!cached) gate(); return; }
+    clearTimeout(timer);
+    needLogin = !fb.isOwner(user);
+    if (needLogin) { if (!cached || viewName() === 'press') gate(); return; }
     $('#signout').hidden = false;
+    applyView();
+    connectPress(fb.pressSource(), viewIssue());
     try {
       const d = await fb.readDrawer();
       if (!d) return stamp('아직 올라온 자료가 없어요. PC에서 «글감 서랍 올려줘»라고 하면 올라와요.');
@@ -71,7 +86,7 @@ async function start() {
     } catch (e) {
       stamp(cached ? '새 자료를 못 받아 지난 자료를 보여 줘요.' : '자료를 못 받았어요. 새로고침해 보세요.');
     }
-  });
+  }).catch(() => { clearTimeout(timer); late(); });
 }
 async function getJSON(url) {
   const r = await fetch(url, { cache: 'no-store' });
@@ -82,6 +97,7 @@ function readCache() { try { return JSON.parse(localStorage.getItem(CACHE) || 'n
 function writeCache(d) { try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) {} }
 
 function gate(msg = '') {
+  $('#views').hidden = true; $('#press').hidden = true;
   $('#content').hidden = true; $('#gate').hidden = false; $('#signout').hidden = true;
   $('#gate-msg').textContent = msg;
   stamp('');
@@ -99,9 +115,41 @@ async function onSignIn() {
 async function onSignOut() {
   await fb.signOut();
   try { localStorage.removeItem(CACHE); } catch (e) {}
+  forgetPress();
   location.reload();
 }
 function stamp(html) { $('#stamp').innerHTML = html; }
+
+// ---------- 서랍 / 신문 바꾸기 (주소 ?view=press&issue=호 에 남겨 뒤로 가기·새로고침·브리핑 링크가 이어진다) ----------
+const viewIssue = () => new URLSearchParams(location.search).get('issue') || '';
+const viewName = () => (new URLSearchParams(location.search).get('view') === 'press' ? 'press' : 'drawer');
+let needLogin = false; // 로그인이 풀린 기기: 서랍은 지난 자료로 보이지만 신문은 로그인 문을 연다
+function applyView() {
+  const v = viewName();
+  document.body.dataset.view = v;
+  if (v === 'press' && needLogin) return gate();
+  $('#views').hidden = false; $('#gate').hidden = true;
+  for (const b of document.querySelectorAll('#views button')) { if (b.dataset.view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  $('#press').hidden = v !== 'press';
+  $('#content').hidden = v === 'press' || !data;
+}
+function goView(v, issue = '') {
+  const u = new URL(location.href);
+  u.hash = '';
+  if (v === 'press') u.searchParams.set('view', 'press'); else u.searchParams.delete('view');
+  if (issue) u.searchParams.set('issue', issue); else u.searchParams.delete('issue');
+  if (u.href !== location.href) history.pushState(null, '', u);
+  applyView();
+  if (v === 'press') openPress(issue);
+  scrollTo(0, 0);
+}
+function setupViews() {
+  document.body.dataset.view = viewName();
+  initPress({ toast });
+  $('#views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) goView(b.dataset.view); });
+  document.addEventListener('press:issue', (e) => goView('press', e.detail));
+  addEventListener('popstate', () => { if ($('#views').hidden && !(needLogin && data)) return; applyView(); if (viewName() === 'press') openPress(viewIssue()); });
+}
 
 // ---------- 그리기 ----------
 function show(d, note) {
@@ -112,7 +160,7 @@ function show(d, note) {
     deep: arr(d.deep), recent: arr(d.recent), week: { ...(d.week || {}), ids: arr(d.week && d.week.ids) },
     gsc: d.gsc ? { ...d.gsc, tips: arr(d.gsc.tips).map((t) => ({ ...t, q: arr(t.q) })) } : undefined,
   };
-  $('#gate').hidden = true; $('#content').hidden = false;
+  applyView();
   const at = new Date(d.at);
   const when = isNaN(at) ? '' : `${at.getMonth() + 1}월 ${at.getDate()}일 ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
   const st = d.stats || {};

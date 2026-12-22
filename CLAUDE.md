@@ -3,6 +3,7 @@
 ## 무엇인지
 효니 개인용 웹앱(2026-11-14). 블로그(티스토리 «효니의 기록들»)·책 인스타(@hyonnie_books) 글감이 «글감 → 초안 → 발행» 중 어디쯤 있는지 폰에서 한눈에 본다.
 옵시디언과 같은 일을 두 번 시키지 않는다: **앱은 보기만 하고, 입력은 없다.** 원본은 볼트(`클로드작업\옵시디언\효니노트`)다.
+[2026-12-22 바뀜] «보기만»의 예외는 «📰 신문» 화면의 기사 밑 단추뿐이다(출처: 효니 말 «글감서랍이나 아침 브리핑으로 넣는게 낫지 않나?» → 위키 `도구/결정-기록.md` 2026-12-22). 서랍 쪽은 그대로 보기만 한다.
 
 효니 결정(2026-11-14, 위키 `도구/결정-기록.md`):
 - «초안» 표시는 노트 frontmatter `글감: 글감|초안|발행` 한 줄. 앱에서 바꾸지 않는다(상세 창에 «글감: 초안» 줄 복사 단추만).
@@ -31,6 +32,25 @@
 - `tools/upload.js [--dry]` 자료를 Firebase에 올린다(firebase-tools CLI, 효니 계정 로그인 필요). 2026-11-14 첫 실행(효니 «배포해줘»), 다시 받아 개수 대조 일치, 로그인 없는 REST 읽기는 Permission denied. 배포 https://hyonnie-t.github.io/geulgam/ (공개 레포, 자료 파일은 404).
 - `tools/serve.js` 내 PC 확인용(127.0.0.1:8801, launch 이름 `geulgam`). localhost에서는 `drawer.local.json`을 바로 읽는다. `?demo=1`은 가짜 자료 `demo/drawer.json`, `?fb=1`은 localhost에서도 로그인 경로.
 - `index.html` / `css/app.css` / `js/app.js`(화면) / `js/fb.js`(로그인·읽기, 책장 fb.js 방식) / `sw.js`(앱 파일만 캐시, 자료는 캐시 안 함) / `js/vendor/lucian-icons`(refresh 61번·copy 9번, MIT) / `img/`(2026-11-20, 힉스필드 그림, 원본 `클로드작업\산출물\생성미디어\2026-11-20_힉스필드-털기\`: `geulgam-empty.webp` 빈 칸 `.col-empty` 그림(최대 96px, `sw.js` FILES v13), `geulgam-og.jpg` 공유 미리보기 og:image).
+
+- 📰 신문(2026-12-22): `js/press.js`(화면·단추) / `css/press.css` / `js/fb.js` `pressSource()`(읽기·쓰기) / `tools/press.js`(올리기) / `tools/press-inbox.js`(글감 노트로 옮기기) / `demo/press.json`(가짜 기사). 주소 `?view=press&issue=호#a1`(뒤로 가기·새로고침·브리핑 링크가 이어짐), 상태 확인 `?demo=1&view=press&press=empty|fail|nosave`.
+
+## 신문 자료 모양 (2026-12-22)
+저장 칸은 `users/{주인uid}/press`. **서랍 칸(`geulgam`) 안에 넣지 않는다** — `upload.js`가 그 칸을 통째로 덮어쓴다. 데이터베이스 규칙은 바꾸지 않았다(`users/$uid`를 주인만 읽고 쓰는 기존 규칙 그대로).
+
+| 칸 | 내용 | 쓰는 곳 |
+|---|---|---|
+| `index/{호}` | `{id, date, label, title, n}` 지난 호 목록용 요약 | tools/press.js put |
+| `issues/{호}` | 호 전부(아래) | tools/press.js put |
+| `marks/{호}/{기사}` | `{v: good\|bad, at, t}` 재밌어요·별로예요 | 앱 |
+| `toGeulgam/{호}_{기사}` | `{t, topic, why, at, issue, art, moved?}` | 앱(`moved`는 press-inbox.js) |
+
+호 파일: `{v:1, id:"날짜"(같은 날 둘째 호는 날짜-2), date, label:"시험호"(도장, 없어도 됨), paper, motto, question, articles:[…]}`. 첫 기사가 머리기사.
+기사: `{id:"a1", topic:짧은 이름, title, deck?, body:[문단…](**굵게** 됨), fig?, box?, sources?, todo?}`
+- `fig`: `{kind:"dots", total, on, text}` / `{kind:"bars", rows:[{v:보이는 값, n:숫자, label, hot?}], caption}` / `{kind:"numbers", rows:[{v, label}], caption}`
+- `box`: `{tone:"warn"|"use", title, ordered?, list:[…], note?}` · `sources`: `[{t, u?, note?}]` · `todo`: `{t:할 일 문장, due?, area?}`(없으면 «신문 «주제» 기사에서 할 일을 정한다.»)
+- 보기는 `demo/press.json`. 실제 호 파일은 `클로드작업\산출물\개인생활\` 아래에 두고 **이 레포에 넣지 않는다**(공개 레포).
+올리는 순서: `press.js check` → `local`(내 PC에서 `?view=press`로 보기) → `put`(올리고 다시 읽어 모든 칸 대조) → `announce`(아침 브리핑 «오늘 읽을 거리»에 한 줄). `announce`는 원래 폴더 `웹앱\geulgam`에서 돌린다(worktree에서는 브리핑 파일 자리가 달라 `--pointer` 필요). 정기 예약은 없다(주기를 효니가 아직 안 정함).
 
 ## 규칙
 - 자료 파일(`drawer.local.json`, `*.local.json`)은 gitignore. 노트 내용을 커밋·답변·로그에 옮기지 않는다. 확인할 때는 건수·칸만 출력한다.
@@ -99,3 +119,25 @@
 
 같은 계산이 두 곳(2026-11-18 점검): 등급과 줄 세우는 값은 `volcache.grade` 한 곳(`vol.g.lv`·`vol.g.r`)이고 build.js 순서 풀·app.js 정렬·칩이 그 값을 읽기만 한다. 등급 설명 글은 build.js `why`(먼저 쓸 글 줄)와 app.js `gWhy`(상세 창) 두 곳에 있다 — 눈금을 바꾸면 둘 다 본다. «10 미만» 판정 — 카드 칩은 `vol.low`(두 값 모두 10 미만), 상세 창은 값이 5일 때. 한쪽만 10 미만인 검색어는 칩은 합계, 상세는 칸별 «10 미만»(의도, 합계는 근사).
 남은 메모: 약관상 API가 끊기면 `searchvol.js --write`가 «조회 멈춤»을 알리고 카드엔 지난 값이 그대로 남는다(조회일 표시로 낡은 값 구분).
+
+새 화면(2026-12-22) = 📰 신문. 칸 `press/index·issues·marks·toGeulgam`, 기기 저장 `geulgam-press-seen`(읽은 최신 호)·`-cache`(마지막 받은 호)·`-draft`(쓰다 만 쪽지), `press.local.json`·`press-moved.local.json`(gitignore).
+
+| 흐름 | 신문은 어떻게 되나 | 트리거 |
+|---|---|---|
+| upload.js(서랍 통째 덮어쓰기) | 다른 칸이라 안 지워짐. press.js도 그 호의 두 칸만 씀 → 다시 올려도 반응·보낸 글감이 남음 ✓ | upload.js `BASE` · press.js `put` |
+| 로그인·로그아웃 | 로그인 전에는 신문도 단추도 안 보임(문만). 로그아웃하면 받은 신문·초안·읽음 기록을 기기에서 지움 ✓ | app.js `gate`·`onSignOut` · press.js `forgetPress` |
+| 서랍 ↔ 신문 | 주소에 남아 뒤로 가기·새로고침이 이어짐. 거르기·정렬(`geulgam-view`)은 안 건드림. 신문에서는 서랍 날짜 줄(`#stamp`) 숨김 ✓ | app.js `applyView`·`goView` |
+| 새 호 점 | 최신 호를 열면 꺼짐. 지난 호를 열면 안 꺼짐. 데모·내 PC 자료는 기기에 적지 않음 ✓ | press.js `dot` |
+| 재밌어요·별로예요 | 하나만 남고, 다시 누르면 지움. 저장 실패면 원래대로+알림. 다음 호 주제를 고를 때 `press.js marks`로 읽음 ✓ | press.js `setMark` |
+| 글감으로 → 서랍 | weekly-vault-check 4-0e의 press-inbox.js가 `0-수신함` 노트(`출처: 신문 …`, `신문id:`)로 → build.js가 «📰 신문». 옮기기 전에는 취소 가능, 옮긴 뒤에는 «서랍에 넣음»으로 잠김. 노트를 옮기거나 지워도 다시 안 생김 ✓ | press-inbox.js · build.js `출처: 신문` |
+| 거르기(출처) | 출처 «신문»이 다른 출처처럼 한 칸으로 보임 ✓ | app.js `SRC_EMOJI` |
+| 쪽지함(idea-box) | 더 파 줘·물음 → 새 쪽지 `{t, at, tag:"일반", st:"new"}`. 자동 실행(`go`) 없음. 주제가 «글·블로그»가 아니라 ideas.js가 글감으로 옮기지 않음 ✓. 끊긴 뒤 다시 눌러도 한 장 ✓ | press.js `onNote` · fb.js `addIdea` |
+| 시간표 할 일 | `?tab=tasks&save=1&due&add&note&area` 주소로 열면 시간표 앱이 저장(되돌리기 있음). 시간표 주소 형식이 바뀌면 같이 고침 | press.js `taskUrl` |
+| 아침 브리핑 | `announce`가 쓴 `최신호.json`을 briefing-render.ps1이 «오늘 읽을 거리» 맨 위 한 줄로. 같은 호는 하루만 ✓ | press.js `announce` · briefing-render.ps1 `PressPath` |
+| 오프라인·불러오기 실패 | 지난번 받은 신문을 보이고 저장 단추를 잠금. 없으면 «다시 가져오기» ✓. 로그인 확인(SDK)부터 막히면 바로, 응답이 없으면 15초 뒤 같은 안내(`pressOffline`) ✓ | press.js `openPress` · app.js `late` |
+| 로그인이 풀린 기기 | 서랍은 지난 자료로 계속 보이고, 신문을 누르면 로그인 문. 뒤로 가면 서랍 ✓ | app.js `needLogin` |
+| 쓰다 만 쪽지 | 쓰는 대로 기사마다 따로 남김(닫기·새로고침·다른 기사 창에도). 보내면 그 글만 지움 ✓ | press.js `keepDraft` |
+| 새로고침·sw | VERSION v16, FILES에 css/press.css·js/press.js ✓. 신문 자료는 sw 캐시에 안 넣음 | sw.js |
+| 데모 | `demo/press.json` 가짜 기사 두 호(그림 세 종류·도장 없는 호) ✓ | demo/press.json |
+
+같은 계산이 두 곳: 호 요약(`id·date·label·title·n`)은 tools/press.js `brief`와 js/press.js `memorySource`(데모용)에 있다. 쪽지 id 꼴은 idea-box app.js `newId`와 같게 둔다.
