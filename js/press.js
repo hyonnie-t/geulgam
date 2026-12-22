@@ -3,7 +3,7 @@
 //   index/{호} 지난 호 목록에 쓸 요약 · issues/{호} 기사 전부 (tools/press.js가 올림)
 //   marks/{호}/{기사} = {v: good|bad, at, t} 반응 · toGeulgam/{호}_{기사} = {t, topic, why, at, issue, art, moved?} (앱이 씀, moved는 tools/press-inbox.js)
 const TASKS = 'https://hyonnie-t.github.io/timetable/';
-const SEEN = 'geulgam-press-seen', CACHE = 'geulgam-press-cache', DRAFT = 'geulgam-press-draft';
+const SEEN = 'geulgam-press-seen', CACHE = 'geulgam-press-cache', DRAFT = 'geulgam-press-draft'; // DRAFT: 2026-12-22에 뺀 쪽지 창이 쓰던 칸(지우기만 한다)
 const $ = (s, r = document) => r.querySelector(s);
 const arr = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,15 +28,10 @@ let wanted = '';       // 열 호(없으면 최신)
 let offline = false;   // 로그인 확인조차 못 함(인터넷 끊김)
 let turn = 0;          // 늦게 온 옛 요청이 화면을 덮지 않게
 const busy = new Set();
-let note = null;       // 쪽지 창 { id 쪽지id, head 앞에 붙일 말, about 무엇에 대한 것 }
 
 export function initPress(opts) {
   toast = opts.toast;
   $('#press').addEventListener('click', onClick);
-  // 쓰는 대로 기사마다 따로 남긴다: 창을 닫거나 새로고침하거나 다른 기사 창을 열어도 안 사라지게
-  $('#np-text').addEventListener('input', (e) => { if (note) keepDraft(note.about, e.target.value.trim() ? { id: note.id, text: e.target.value } : null); });
-  $('#np-form').addEventListener('submit', onNote);
-  $('#np-close').addEventListener('click', () => $('#np-note').close());
 }
 export function forgetPress() { for (const k of [CACHE, DRAFT, SEEN]) ls.set(k, null); seen = ''; }
 
@@ -114,7 +109,6 @@ function draw() {
     <div class="np-strip"><span>${esc(longDay(issue.date))}</span>${issue.question ? `<span class="np-q">오늘의 물음: ${esc(issue.question)}</span>` : ''}<span>기사 ${arr(issue.articles).length}꼭지</span></div>
     ${lead ? leadHtml(lead) : ''}
     ${rest.length ? `<div class="np-two">${rest.map(subHtml).join('')}</div>` : ''}
-    <section class="np-next"><h3>다음 신문에서 알고 싶은 것은?</h3><button type="button" class="np-btn np-dig" data-np="ask">물음 남기기</button></section>
     <section class="np-old"><h3>지난 호</h3>${others.length ? `<ul>${others.map((x) => `<li><button type="button" data-np="issue" data-issue="${esc(x.id)}"><span class="np-d">${esc(longDay(x.date))}${x.label ? ` · ${esc(x.label)}` : ''}</span><span class="np-t">${esc(x.title)}</span></button></li>`).join('')}</ul>` : '<p>아직 이 호 하나뿐이에요.</p>'}</section>`;
   paint();
 }
@@ -160,8 +154,7 @@ function taskUrl(x) {
   return `${TASKS}?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
 }
 const actsHtml = (x) => `<div class="np-acts" role="group" aria-label="이 기사로 할 일">
-    <button type="button" class="np-btn np-dig" data-np="dig">더 파 줘</button>
-    <button type="button" class="np-btn" data-np="geul" aria-pressed="false">글감으로</button>
+    <button type="button" class="np-btn np-main" data-np="geul" aria-pressed="false">글감으로</button>
     <a class="np-btn" data-np="task" href="${esc(taskUrl(x))}" target="_blank" rel="noopener">할 일로</a>
     <button type="button" class="np-btn" data-np="good" aria-pressed="false">재밌어요</button>
     <button type="button" class="np-btn" data-np="bad" aria-pressed="false">별로예요</button>
@@ -185,11 +178,9 @@ function onClick(e) {
   const k = b.dataset.np;
   if (k === 'retry') return src ? openPress(wanted) : location.reload(); // 로그인 확인부터 다시
   if (k === 'issue') return document.dispatchEvent(new CustomEvent('press:issue', { detail: b.dataset.issue }));
-  if (k === 'ask') return openNote(`신문 다음 호에서 알고 싶은 것(${issue.date} 호를 보고): `, '다음 신문에서 알고 싶은 것', issue.id);
   const box = b.closest('.np-art');
   const x = box && arr(issue.articles).find((a) => a.id === box.dataset.art);
   if (!x) return;
-  if (k === 'dig') return openNote(`신문 ${issue.date} «${x.topic || plain(x.title)}» 기사 더 파 줘: `, `«${x.topic || plain(x.title)}» 더 파 줘`, `${issue.id}_${x.id}`);
   if (k === 'good' || k === 'bad') return setMark(x, k);
   if (k === 'geul') return setGeul(x);
 }
@@ -212,37 +203,6 @@ function setGeul(x) {
   return save(`g${key}`, () => put(box, key, next), () => put(box, key, old), () => src.setGeul(key, next), next ? '보냈어요. 월요일 정리 때 서랍에 들어와요' : '글감 보내기를 취소했어요');
 }
 
-// ---------- 쪽지 창 ----------
-const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); // 쪽지함 app.js newId와 같은 꼴
-const drafts = () => ls.get(DRAFT) || {}; // {무엇에 대한 것: {id, text}}
-function keepDraft(about, d) { const all = drafts(); put(all, about, d); ls.set(DRAFT, Object.keys(all).length ? all : null); }
-function openNote(head, title, about) {
-  const d = drafts()[about];
-  note = { id: d ? d.id : newId(), head, about };
-  $('#np-note-title').textContent = title;
-  $('#np-text').value = d ? d.text : '';
-  $('#np-msg').textContent = '';
-  $('#np-note').showModal();
-  $('#np-text').focus();
-}
-async function onNote(e) {
-  e.preventDefault();
-  const text = $('#np-text').value.trim(), btn = $('#np-send'), msg = $('#np-msg'), mine = note;
-  if (btn.disabled) return;
-  if (!text) { msg.textContent = '무엇이 궁금한지 한 줄 적어 주세요.'; $('#np-text').focus(); return; }
-  if (!src) { msg.textContent = '아직 연결하는 중이에요. 잠깐 뒤에 다시 눌러 주세요.'; return; }
-  btn.disabled = true; msg.textContent = '넣는 중…';
-  try {
-    // 자동 실행(go)은 켜지 않는다. 주제는 «일반»: «글·블로그»로 넣으면 tools/ideas.js가 글감으로 옮겨 버린다
-    await within(src.addIdea(mine.id, { t: mine.head + text, at: Date.now(), tag: '일반', st: 'new' }), 10000);
-    const d = drafts()[mine.about];
-    if (d && d.id === mine.id && d.text.trim() === text) keepDraft(mine.about, null);
-    if (note === mine) { note = null; $('#np-note').close(); }
-    toast('쪽지함에 넣었어요 💌');
-  } catch (err) { msg.textContent = '넣지 못했어요. 쓴 글은 그대로 있으니 다시 눌러 주세요.'; }
-  finally { btn.disabled = false; }
-}
-
 // ---------- 데모·내 PC 자료: 화면에서만 바뀌고 어디에도 저장하지 않는다 ----------
 // mode(?demo=1&press=…): empty 빈 상태 · fail 불러오기 실패 · nosave 저장 실패
 export function memorySource(d, noteText, mode = '') {
@@ -257,6 +217,5 @@ export function memorySource(d, noteText, mode = '') {
     async sent() { await wait(); return { ...s }; },
     async setMark(id, a, v) { await write(); put(m[id] = m[id] || {}, a, v); },
     async setGeul(k, v) { await write(); put(s, k, v); },
-    async addIdea() { await write(); },
   };
 }

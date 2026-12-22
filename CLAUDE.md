@@ -121,24 +121,23 @@
 같은 계산이 두 곳(2026-11-18 점검): 등급과 줄 세우는 값은 `volcache.grade` 한 곳(`vol.g.lv`·`vol.g.r`)이고 build.js 순서 풀·app.js 정렬·칩이 그 값을 읽기만 한다. 등급 설명 글은 build.js `why`(먼저 쓸 글 줄)와 app.js `gWhy`(상세 창) 두 곳에 있다 — 눈금을 바꾸면 둘 다 본다. «10 미만» 판정 — 카드 칩은 `vol.low`(두 값 모두 10 미만), 상세 창은 값이 5일 때. 한쪽만 10 미만인 검색어는 칩은 합계, 상세는 칸별 «10 미만»(의도, 합계는 근사).
 남은 메모: 약관상 API가 끊기면 `searchvol.js --write`가 «조회 멈춤»을 알리고 카드엔 지난 값이 그대로 남는다(조회일 표시로 낡은 값 구분).
 
-새 화면(2026-12-22) = 📰 신문. 칸 `press/index·issues·marks·toGeulgam`, 기기 저장 `geulgam-press-seen`(읽은 최신 호)·`-cache`(마지막 받은 호)·`-draft`(쓰다 만 쪽지), `press.local.json`·`press-moved.local.json`(gitignore).
+새 화면(2026-12-22) = 📰 신문. 칸 `press/index·issues·marks·toGeulgam`, 기기 저장 `geulgam-press-seen`(읽은 최신 호)·`-cache`(마지막 받은 호), `press.local.json`·`press-moved.local.json`(gitignore).
 
 | 흐름 | 신문은 어떻게 되나 | 트리거 |
 |---|---|---|
 | upload.js(서랍 통째 덮어쓰기) | 다른 칸이라 안 지워짐. press.js도 그 호의 두 칸만 씀 → 다시 올려도 반응·보낸 글감이 남음 ✓ | upload.js `BASE` · press.js `put` |
-| 로그인·로그아웃 | 로그인 전에는 신문도 단추도 안 보임(문만). 로그아웃하면 받은 신문·초안·읽음 기록을 기기에서 지움 ✓ | app.js `gate`·`onSignOut` · press.js `forgetPress` |
+| 로그인·로그아웃 | 로그인 전에는 신문도 단추도 안 보임(문만). 로그아웃하면 받은 신문·읽음 기록을 기기에서 지움 ✓ | app.js `gate`·`onSignOut` · press.js `forgetPress` |
 | 서랍 ↔ 신문 | 주소에 남아 뒤로 가기·새로고침이 이어짐. 거르기·정렬(`geulgam-view`)은 안 건드림. 신문에서는 서랍 날짜 줄(`#stamp`) 숨김 ✓ | app.js `applyView`·`goView` |
 | 새 호 점 | 최신 호를 열면 꺼짐. 지난 호를 열면 안 꺼짐. 데모·내 PC 자료는 기기에 적지 않음 ✓ | press.js `dot` |
 | 재밌어요·별로예요 | 하나만 남고, 다시 누르면 지움. 저장 실패면 원래대로+알림. 다음 호 주제를 고를 때 `press.js marks`로 읽음 ✓ | press.js `setMark` |
 | 글감으로 → 서랍 | weekly-vault-check 4-0e의 press-inbox.js가 `0-수신함` 노트(`출처: 신문 …`, `신문id:`)로 → build.js가 «📰 신문». 옮기기 전에는 취소 가능, 옮긴 뒤에는 «서랍에 넣음»으로 잠김. 노트를 옮기거나 지워도 다시 안 생김 ✓ | press-inbox.js · build.js `출처: 신문` |
 | 거르기(출처) | 출처 «신문»이 다른 출처처럼 한 칸으로 보임 ✓ | app.js `SRC_EMOJI` |
-| 쪽지함(idea-box) | 더 파 줘·물음 → 새 쪽지 `{t, at, tag:"일반", st:"new"}`. 자동 실행(`go`) 없음. 주제가 «글·블로그»가 아니라 ideas.js가 글감으로 옮기지 않음 ✓. 끊긴 뒤 다시 눌러도 한 장 ✓ | press.js `onNote` · fb.js `addIdea` |
+| 쪽지함(idea-box) | [2026-12-22 바뀜, 출처: 효니 말 «응, 그렇게 빼고 배포까지 해줘»] 안 이어진다. «더 파 줘»·«물음 남기기»와 쪽지 창을 뺐다. 더 알고 싶은 기사는 효니가 Claude에게 바로 말한다 ✓ | — |
 | 시간표 할 일 | `?tab=tasks&save=1&due&add&note&area` 주소로 열면 시간표 앱이 저장(되돌리기 있음). 시간표 주소 형식이 바뀌면 같이 고침 | press.js `taskUrl` |
 | 아침 브리핑 | `announce`가 쓴 `최신호.json`을 briefing-render.ps1이 «오늘 읽을 거리» 맨 위 한 줄로. 같은 호는 하루만 ✓ | press.js `announce` · briefing-render.ps1 `PressPath` |
 | 오프라인·불러오기 실패 | 지난번 받은 신문을 보이고 저장 단추를 잠금. 없으면 «다시 가져오기» ✓. 로그인 확인(SDK)부터 막히면 바로, 응답이 없으면 15초 뒤 같은 안내(`pressOffline`) ✓ | press.js `openPress` · app.js `late` |
 | 로그인이 풀린 기기 | 서랍은 지난 자료로 계속 보이고, 신문을 누르면 로그인 문. 뒤로 가면 서랍 ✓ | app.js `needLogin` |
-| 쓰다 만 쪽지 | 쓰는 대로 기사마다 따로 남김(닫기·새로고침·다른 기사 창에도). 보내면 그 글만 지움 ✓ | press.js `keepDraft` |
-| 새로고침·sw | VERSION v16, FILES에 css/press.css·js/press.js ✓. 신문 자료는 sw 캐시에 안 넣음 | sw.js |
+| 새로고침·sw | VERSION v18, FILES에 css/press.css·js/press.js ✓. 신문 자료는 sw 캐시에 안 넣음 | sw.js |
 | 데모 | `demo/press.json` 가짜 기사 두 호(그림 세 종류·도장 없는 호) ✓ | demo/press.json |
 
-같은 계산이 두 곳: 호 요약(`id·date·label·title·n`)은 tools/press.js `brief`와 js/press.js `memorySource`(데모용)에 있다. 쪽지 id 꼴은 idea-box app.js `newId`와 같게 둔다.
+같은 계산이 두 곳: 호 요약(`id·date·label·title·n`)은 tools/press.js `brief`와 js/press.js `memorySource`(데모용)에 있다.
