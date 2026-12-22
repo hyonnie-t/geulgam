@@ -25,6 +25,7 @@ let issue = null;      // 지금 보는 호
 let marks = {}, sent = {}; // 이 호의 반응 · 글감으로 보낸 것 전부
 let ready = false;     // 반응·보낸 것까지 읽어 단추를 눌러도 되는가
 let wanted = '';       // 열 호(없으면 최신)
+let offline = false;   // 로그인 확인조차 못 함(인터넷 끊김)
 let turn = 0;          // 늦게 온 옛 요청이 화면을 덮지 않게
 const busy = new Set();
 let note = null;       // 쪽지 창 { id 쪽지id, head 앞에 붙일 말, about 무엇에 대한 것 }
@@ -32,8 +33,8 @@ let note = null;       // 쪽지 창 { id 쪽지id, head 앞에 붙일 말, abou
 export function initPress(opts) {
   toast = opts.toast;
   $('#press').addEventListener('click', onClick);
-  // 쓰다 만 글은 닫아도 남긴다(보냈으면 note가 비어 있다)
-  $('#np-note').addEventListener('close', () => { if (note) ls.set(DRAFT, $('#np-text').value.trim() ? { ...note, text: $('#np-text').value } : null); });
+  // 쓰는 대로 기사마다 따로 남긴다: 창을 닫거나 새로고침하거나 다른 기사 창을 열어도 안 사라지게
+  $('#np-text').addEventListener('input', (e) => { if (note) keepDraft(note.about, e.target.value.trim() ? { id: note.id, text: e.target.value } : null); });
   $('#np-form').addEventListener('submit', onNote);
   $('#np-close').addEventListener('click', () => $('#np-note').close());
 }
@@ -41,10 +42,12 @@ export function forgetPress() { for (const k of [CACHE, DRAFT, SEEN]) ls.set(k, 
 
 // 자료 길이 정해지면(로그인 뒤·데모·내 PC) 목록을 읽어 새 호 점을 켠다. 신문 화면이 열려 있으면 바로 그린다.
 export async function connectPress(source, id) {
-  src = source; index = null;
+  src = source; index = null; offline = false;
   if (document.body.dataset.view === 'press') return openPress(id || wanted);
   try { index = await readIndex(); dot(); } catch (e) {}
 }
+// 로그인 확인이 안 될 때: 기다리게만 두지 않고 지난번 신문이나 실패 안내를 보인다
+export function pressOffline() { if (src) return; offline = true; if (document.body.dataset.view === 'press') openPress(wanted); }
 const readIndex = async () => arr(await within(src.index(), 15000)).filter((x) => x && x.id).sort((a, b) => (a.id < b.id ? 1 : -1));
 let seen = ''; // 이번에 연 최신 호. 데모·내 PC 자료는 기기에 적지 않아 진짜 신문의 읽음 기록을 건드리지 않는다
 function dot() { $('#np-new').hidden = !(index && index.length && index[0].id !== seen && (!(src && src.keep) || index[0].id !== ls.get(SEEN))); }
@@ -57,7 +60,7 @@ export async function openPress(id = '') {
   if (issue && (!id || issue.id === id)) paint(); // 다시 확인하는 동안 저장 단추를 잠근다
   else if (cache && cache.issue && (!id || cache.issue.id === id)) { index = index || cache.index; issue = cache.issue; draw(); status('지난번에 받은 신문이에요. 새로 확인하는 중…'); }
   else { issue = null; $('#np-sheet').innerHTML = ''; status('신문을 가져오는 중…'); }
-  if (!src) return;
+  if (!src) { if (offline) failed(); return; }
   try {
     const list = await readIndex();
     if (my !== turn) return;
@@ -74,9 +77,12 @@ export async function openPress(id = '') {
     jump();
   } catch (e) {
     if (my !== turn) return;
-    if (issue) status('새 신문을 확인하지 못했어요. 지난번에 받은 신문이라 반응과 글감 단추는 잠갔어요.', true);
-    else status('신문을 못 가져왔어요. 인터넷을 확인하고 다시 눌러 주세요.', true);
+    failed();
   }
+}
+function failed() {
+  if (issue) status('새 신문을 확인하지 못했어요. 지난번에 받은 신문이라 반응과 글감 단추는 잠갔어요.', true);
+  else status('신문을 못 가져왔어요. 인터넷을 확인하고 다시 눌러 주세요.', true);
 }
 function status(msg, retry) {
   $('#np-status').hidden = !msg;
@@ -177,7 +183,7 @@ function onClick(e) {
   const b = e.target.closest('[data-np]');
   if (!b) return;
   const k = b.dataset.np;
-  if (k === 'retry') return openPress(wanted);
+  if (k === 'retry') return src ? openPress(wanted) : location.reload(); // 로그인 확인부터 다시
   if (k === 'issue') return document.dispatchEvent(new CustomEvent('press:issue', { detail: b.dataset.issue }));
   if (k === 'ask') return openNote(`신문 다음 호에서 알고 싶은 것(${issue.date} 호를 보고): `, '다음 신문에서 알고 싶은 것', issue.id);
   const box = b.closest('.np-art');
@@ -208,11 +214,13 @@ function setGeul(x) {
 
 // ---------- 쪽지 창 ----------
 const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); // 쪽지함 app.js newId와 같은 꼴
+const drafts = () => ls.get(DRAFT) || {}; // {무엇에 대한 것: {id, text}}
+function keepDraft(about, d) { const all = drafts(); put(all, about, d); ls.set(DRAFT, Object.keys(all).length ? all : null); }
 function openNote(head, title, about) {
-  const d = ls.get(DRAFT), same = d && d.about === about;
-  note = { id: same ? d.id : newId(), head, about };
+  const d = drafts()[about];
+  note = { id: d ? d.id : newId(), head, about };
   $('#np-note-title').textContent = title;
-  $('#np-text').value = same ? d.text : '';
+  $('#np-text').value = d ? d.text : '';
   $('#np-msg').textContent = '';
   $('#np-note').showModal();
   $('#np-text').focus();
@@ -227,7 +235,8 @@ async function onNote(e) {
   try {
     // 자동 실행(go)은 켜지 않는다. 주제는 «일반»: «글·블로그»로 넣으면 tools/ideas.js가 글감으로 옮겨 버린다
     await within(src.addIdea(mine.id, { t: mine.head + text, at: Date.now(), tag: '일반', st: 'new' }), 10000);
-    ls.set(DRAFT, null);
+    const d = drafts()[mine.about];
+    if (d && d.id === mine.id && d.text.trim() === text) keepDraft(mine.about, null);
     if (note === mine) { note = null; $('#np-note').close(); }
     toast('쪽지함에 넣었어요 💌');
   } catch (err) { msg.textContent = '넣지 못했어요. 쓴 글은 그대로 있으니 다시 눌러 주세요.'; }

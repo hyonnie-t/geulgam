@@ -34,6 +34,7 @@ function check(x) {
   const seen = new Set();
   (Array.isArray(x.articles) ? x.articles : []).forEach((a, n) => {
     const at = `기사 ${n + 1}: `;
+    if (!a || typeof a !== 'object') return need(false, at + '비었음');
     need(/^a[a-z0-9-]*$/.test(a.id || ''), at + 'id는 a1, a2처럼');
     need(!seen.has(a.id), at + 'id 겹침'); seen.add(a.id);
     need(isText(a.title), at + 'title 없음');
@@ -47,7 +48,9 @@ function check(x) {
       if (f.kind === 'bars') need(rows.every((r) => typeof r.n === 'number' && r.n >= 0), at + 'bars는 숫자 n 필요');
     }
     if (a.box) need(['warn', 'use'].includes(a.box.tone) && isText(a.box.title), at + 'box는 tone(warn·use)·title');
-    for (const s of a.sources || []) need(isText(s.t) && (!s.u || /^https?:\/\//.test(s.u)), at + '출처는 t, 주소는 http(s)');
+    if (a.box) need(a.box.list === undefined || (Array.isArray(a.box.list) && a.box.list.every(isText)), at + 'box.list는 글 목록([..])'); // 목록이 아니면 화면에서 말없이 사라진다
+    need(a.sources === undefined || Array.isArray(a.sources), at + 'sources는 목록([..])');
+    for (const s of Array.isArray(a.sources) ? a.sources : []) need(isText(s.t) && (!s.u || /^https?:\/\//.test(s.u)), at + '출처는 t, 주소는 http(s)');
     if (a.todo) need(isText(a.todo.t) && a.todo.t.length <= 200 && (!a.todo.due || day(a.todo.due)), at + 'todo.t 200자까지, due는 날짜');
   });
   return bad;

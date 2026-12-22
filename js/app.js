@@ -1,7 +1,7 @@
 // 글감 서랍 화면 (2026-11-14). 앱은 보기만 한다. 상태를 바꾸는 곳은 옵시디언 노트의 «글감:» 속성이다.
 // 자료 받는 곳: ?demo=1 → demo/drawer.json / 내 PC(localhost) → drawer.local.json / 그 밖 → 주인 로그인 뒤 Firebase
 import * as fb from './fb.js';
-import { initPress, connectPress, openPress, forgetPress, memorySource } from './press.js';
+import { initPress, connectPress, openPress, forgetPress, pressOffline, memorySource } from './press.js';
 
 const STAGES = [
   { key: '글감', label: '글감', emoji: '💡', empty: '꺼내 둔 글감이 없어요. 월요일마다 «이번 주 글감» 3개가 들어와요.' },
@@ -69,8 +69,13 @@ async function start() {
   if (tok) {
     try { const u = await fb.finishRedirect(tok); if (!u) return gate('효니 계정이 아니라 열 수 없어요.'); } catch (e) { return gate('로그인을 마치지 못했어요. 다시 눌러 주세요.'); }
   }
+  // 로그인 확인이 실패하거나 15초를 넘기면(인터넷 끊김) 기다리게만 두지 않고 알린다. 뒤늦게 확인되면 그대로 이어진다
+  const late = () => { if (!data) stamp('로그인을 확인하지 못했어요. 인터넷을 확인하고 새로고침해 주세요.'); applyView(); pressOffline(); };
+  const timer = setTimeout(late, 15000);
   fb.watchAuth(async (user) => {
-    if (!fb.isOwner(user)) { if (!cached || viewName() === 'press') gate(); return; }
+    clearTimeout(timer);
+    needLogin = !fb.isOwner(user);
+    if (needLogin) { if (!cached || viewName() === 'press') gate(); return; }
     $('#signout').hidden = false;
     applyView();
     connectPress(fb.pressSource(), viewIssue());
@@ -81,7 +86,7 @@ async function start() {
     } catch (e) {
       stamp(cached ? '새 자료를 못 받아 지난 자료를 보여 줘요.' : '자료를 못 받았어요. 새로고침해 보세요.');
     }
-  });
+  }).catch(() => { clearTimeout(timer); late(); });
 }
 async function getJSON(url) {
   const r = await fetch(url, { cache: 'no-store' });
@@ -118,9 +123,11 @@ function stamp(html) { $('#stamp').innerHTML = html; }
 // ---------- 서랍 / 신문 바꾸기 (주소 ?view=press&issue=호 에 남겨 뒤로 가기·새로고침·브리핑 링크가 이어진다) ----------
 const viewIssue = () => new URLSearchParams(location.search).get('issue') || '';
 const viewName = () => (new URLSearchParams(location.search).get('view') === 'press' ? 'press' : 'drawer');
+let needLogin = false; // 로그인이 풀린 기기: 서랍은 지난 자료로 보이지만 신문은 로그인 문을 연다
 function applyView() {
   const v = viewName();
   document.body.dataset.view = v;
+  if (v === 'press' && needLogin) return gate();
   $('#views').hidden = false; $('#gate').hidden = true;
   for (const b of document.querySelectorAll('#views button')) { if (b.dataset.view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('#press').hidden = v !== 'press';
@@ -141,7 +148,7 @@ function setupViews() {
   initPress({ toast });
   $('#views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) goView(b.dataset.view); });
   document.addEventListener('press:issue', (e) => goView('press', e.detail));
-  addEventListener('popstate', () => { if ($('#views').hidden) return; applyView(); if (viewName() === 'press') openPress(viewIssue()); });
+  addEventListener('popstate', () => { if ($('#views').hidden && !(needLogin && data)) return; applyView(); if (viewName() === 'press') openPress(viewIssue()); });
 }
 
 // ---------- 그리기 ----------

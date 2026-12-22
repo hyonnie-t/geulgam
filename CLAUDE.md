@@ -134,7 +134,9 @@
 | 쪽지함(idea-box) | 더 파 줘·물음 → 새 쪽지 `{t, at, tag:"일반", st:"new"}`. 자동 실행(`go`) 없음. 주제가 «글·블로그»가 아니라 ideas.js가 글감으로 옮기지 않음 ✓. 끊긴 뒤 다시 눌러도 한 장 ✓ | press.js `onNote` · fb.js `addIdea` |
 | 시간표 할 일 | `?tab=tasks&save=1&due&add&note&area` 주소로 열면 시간표 앱이 저장(되돌리기 있음). 시간표 주소 형식이 바뀌면 같이 고침 | press.js `taskUrl` |
 | 아침 브리핑 | `announce`가 쓴 `최신호.json`을 briefing-render.ps1이 «오늘 읽을 거리» 맨 위 한 줄로. 같은 호는 하루만 ✓ | press.js `announce` · briefing-render.ps1 `PressPath` |
-| 오프라인·불러오기 실패 | 지난번 받은 신문을 보이고 저장 단추를 잠금. 없으면 «다시 가져오기» ✓ | press.js `openPress` |
+| 오프라인·불러오기 실패 | 지난번 받은 신문을 보이고 저장 단추를 잠금. 없으면 «다시 가져오기» ✓. 로그인 확인(SDK)부터 막히면 바로, 응답이 없으면 15초 뒤 같은 안내(`pressOffline`) ✓ | press.js `openPress` · app.js `late` |
+| 로그인이 풀린 기기 | 서랍은 지난 자료로 계속 보이고, 신문을 누르면 로그인 문. 뒤로 가면 서랍 ✓ | app.js `needLogin` |
+| 쓰다 만 쪽지 | 쓰는 대로 기사마다 따로 남김(닫기·새로고침·다른 기사 창에도). 보내면 그 글만 지움 ✓ | press.js `keepDraft` |
 | 새로고침·sw | VERSION v16, FILES에 css/press.css·js/press.js ✓. 신문 자료는 sw 캐시에 안 넣음 | sw.js |
 | 데모 | `demo/press.json` 가짜 기사 두 호(그림 세 종류·도장 없는 호) ✓ | demo/press.json |
 
