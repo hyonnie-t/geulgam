@@ -2,6 +2,17 @@
 // build.js가 쓴다. API는 부르지 않는다(캐시만 읽음). 캐시가 없으면 아무것도 안 붙인다.
 const fs = require('fs'), path = require('path');
 const FILE = path.resolve(__dirname, '..', 'searchconsole.local.json');
+// 고친 글 장부(2026-12-22, 출처: 효니 말 «이거 고쳤는데도 계속 있어»): { fixed: [{ u, d }] }. gsc.js fixed 명령이 적는다.
+const FIXED = path.resolve(__dirname, '..', 'gscfixed.local.json');
+const WATCH_DAYS = 28; // 고친 뒤 이만큼 자료가 쌓일 때까지 손볼 글에서 뺀다(Claude 판단)
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+// 주소(normUrl) → 마지막으로 고친 날. 파일이 없으면 빈 장부, 깨졌으면 멈춘다(조용히 넘기면 고친 글이 다시 뜬다)
+function loadFixed(file = FIXED) {
+  const m = new Map();
+  if (!fs.existsSync(file)) return m;
+  for (const x of JSON.parse(fs.readFileSync(file, 'utf8')).fixed || []) { const k = normUrl(x.u); if (!m.has(k) || m.get(k) < x.d) m.set(k, x.d); }
+  return m;
+}
 
 // 주소 맞추기: 퍼센트 인코딩·http(s)·m. 도메인·티스토리 모바일 /m/ 경로·끝 슬래시·? # 차이를 없앤다
 function normUrl(u) {
@@ -49,6 +60,18 @@ function stat(m, urls, nq = 5) {
 //  near : 평균 8~20위, 노출 20 이상 → 2쪽 문턱. 본문 보강·관련 글 링크로 1쪽에
 //  twin : 같은 검색어(노출 10 이상)에 내 글 두 개가 같이 보임 → 서로 다투니 링크로 잇거나 하나를 대표로
 const TIP = { ctrMinI: 50, ctrMax: 0.02, ctrMaxPos: 10, nearMin: 8, nearMax: 20, nearMinI: 20, twinMinI: 10, twinEachI: 3, max: 4 };
+// 고친 글 가르기: 자료가 덜 쌓였으면 watch(지켜보는 글), 쌓였으면 고친 다음 날부터의 숫자로 바꿔 다시 잰다
+function splitFixed(m, cache, fixed) {
+  const map = new Map(m), watch = [];
+  for (const [k, d] of fixed) {
+    if (cache.start > d) continue; // 90일 자료가 통째로 고친 뒤 것
+    const until = addDays(d, WATCH_DAYS), s = (cache.since || {})[d];
+    if (cache.end < until || !s) { map.delete(k); watch.push({ k, d, until }); continue; }
+    const p = index({ pages: s }).get(k);
+    if (p) map.set(k, p); else map.delete(k);
+  }
+  return { map, watch: watch.sort((a, b) => (a.d < b.d ? 1 : -1)) };
+}
 function tips(m, posts) {
   const title = (k) => { const p = posts.find((x) => x.u && normUrl(x.u) === k); return p ? p.t : k.replace(/^[^/]+/, '').replace(/^\/entry\//, '').replace(/-/g, ' ') || '블로그 첫 화면'; }; // k는 normUrl에서 이미 풀린 주소(다시 풀면 «100%» 같은 제목에서 멈춤 — 검토 지적)
   const url = (k) => { const p = posts.find((x) => x.u && normUrl(x.u) === k); return p ? p.u : 'https://' + k; };
@@ -93,7 +116,7 @@ function hits(cache, kws) {
 }
 
 // items: 서랍 카드, recent: 최근 나간 글, posts: 블로그+인스타 글(제목 찾기용)
-function attach(items, recent, posts, cache = load()) {
+function attach(items, recent, posts, cache = load(), fixed = loadFixed()) {
   for (const it of items) { delete it.gsc; delete it.gscHit; }
   for (const r of recent) delete r.gsc;
   if (!cache) return null;
@@ -105,7 +128,9 @@ function attach(items, recent, posts, cache = load()) {
     else if (it.stage !== '발행') { const h = hits(cache, it.kw); if (h) it.gscHit = h; }
   }
   for (const r of recent) if (r.k === '블로그' && r.u) { const s = stat(m, [r.u], 0); if (s) { delete s.q; r.gsc = s; } }
-  return { at: cache.at, start: cache.start, end: cache.end, total: cache.total, tips: tips(m, posts), cards };
+  const sp = splitFixed(m, cache, fixed);
+  const watch = sp.watch.map(({ k, d, until }) => { const p = posts.find((x) => x.u && normUrl(x.u) === k); return p ? { u: p.u, t: p.t, d, until } : null; }).filter(Boolean);
+  return { at: cache.at, start: cache.start, end: cache.end, total: cache.total, tips: tips(sp.map, posts), watch, cards };
 }
 
-module.exports = { FILE, normUrl, load, index, stat, tips, hits, attach, TIP };
+module.exports = { FILE, FIXED, WATCH_DAYS, addDays, loadFixed, splitFixed, normUrl, load, index, stat, tips, hits, attach, TIP };

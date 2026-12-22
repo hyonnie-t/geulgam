@@ -213,6 +213,9 @@ const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
 (async () => {
   if (!fs.existsSync(VAULT)) throw new Error('볼트를 못 찾았습니다: ' + VAULT);
   const blog = await blogPosts();
+  // RSS·책장 자료에 남은 긴 줄표 같은 글자 이름(&mdash; 등)을 글자로(2026-12-22)
+  const ENT = { mdash: '—', ndash: '–', hellip: '…', middot: '·', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', nbsp: ' ' };
+  for (const p of blog) p.t = String(p.t || '').replace(/&(\w+);/g, (s, n) => ENT[n] || s);
   const insta = instaPosts();
   const posts = [...blog, ...insta];
 
@@ -468,7 +471,7 @@ const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
   const out = {
     v: 1,
     volAt: vol.at || undefined,
-    gsc: gsc ? { at: gsc.at, start: gsc.start, end: gsc.end, total: gsc.total, tips: gsc.tips } : undefined,
+    gsc: gsc ? { at: gsc.at, start: gsc.start, end: gsc.end, total: gsc.total, tips: gsc.tips, watch: gsc.watch } : undefined,
     at: new Date().toISOString(),
     today: TODAY,
     week,
