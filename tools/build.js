@@ -6,12 +6,14 @@ const fs = require('fs');
 const path = require('path');
 const volcache = require('./volcache');
 const gsccache = require('./gsccache');
+const igcache = require('./igcache');
 
 const ROOT = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const VAULT = path.resolve(opt('--vault', path.join(ROOT, '..', '..', '클로드작업', '옵시디언', '효니노트')));
 const SHELF = path.resolve(opt('--shelf', path.join(ROOT, '..', 'bookshelf', 'data')));
+const IGNUM = path.resolve(opt('--ig', path.join(ROOT, '..', '..', '클로드작업', '도구', '블로그도우미', '숫자-인스타지표.json')));
 const OUT = path.resolve(opt('--out', path.join(ROOT, 'drawer.local.json')));
 const TODAY = opt('--date', new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10));
 const OFFLINE = args.includes('--offline');
@@ -462,16 +464,21 @@ const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
     .map((n) => ({ id: n.rel, title: n.src === '책' && n.title !== n.name ? n.title : n.name, file: n.rel, src: n.src, len: n.len, head: n.head.slice(0, 90) }));
 
   const allNotes = [...notes.values()].filter((n) => ['책', '수업', '대학원'].includes(n.src));
-  const recentPosts = posts.filter((p) => p.d && daysBetween(p.d, TODAY) <= 45).sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 12)
+  // 책장에 아직 없는 인스타 글도 최근 글에는 보인다(2026-12-23). 글이 늘어 12 → 16줄
+  const ig = igcache.load(IGNUM);
+  const recentPosts = [...posts, ...igcache.extra(ig, insta)].filter((p) => p.d && daysBetween(p.d, TODAY) <= 45).sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 16)
     .map((p) => ({ k: p.k, d: p.d, t: p.t || p.first, u: p.u, linked: items.some((i) => i.pub.some((q) => q.u === p.u)) }));
 
   // 구글 서치콘솔(2026-11-20): 캐시만 읽어 발행 카드·최근 글에 노출·클릭·순위, 글감 카드에 «구글에서 이미 들어온 말», 맨 위에 손볼 글
   const gsc = gsccache.attach(items, recentPosts, posts);
+  // 인스타 도달·저장(2026-12-23): 받아 둔 숫자만 읽어 나간 글에 붙임. 먼저 쓸 글 순서에는 안 쓴다
+  const igs = igcache.attach(items, recentPosts, ig);
 
   const out = {
     v: 1,
     volAt: vol.at || undefined,
     gsc: gsc ? { at: gsc.at, start: gsc.start, end: gsc.end, total: gsc.total, tips: gsc.tips, watch: gsc.watch } : undefined,
+    igAt: igs ? igs.at : undefined,
     at: new Date().toISOString(),
     today: TODAY,
     week,
@@ -491,6 +498,6 @@ const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
   fs.writeFileSync(OUT, JSON.stringify(out));
   const cnt = STAGES.map((s) => s + ' ' + items.filter((i) => i.stage === s).length).join(' · ');
   // 내용은 출력하지 않고 숫자만
-  console.log(`기준일 ${TODAY} · 서랍 ${items.length}개(${cnt}) · 깊숙이 ${deep.length} · 최근 글 ${recentPosts.length} · 블로그 ${blog.length}/인스타 ${insta.length} · 임시저장 ${td.drafts.length}(노트와 이어짐 ${draftByNote.size}) · 메일 글감 ${items.filter((i) => i.src === '메일').length} · 책장 글감 ${items.filter((i) => i.src === '책장').length} · 먼저 쓸 글 ${next.length}(이어짐 ${next.filter((x) => x.id).length}) · 월 검색수 ${vol.cards}장(검색어 ${items.filter((i) => i.kw).length}장) · 서치콘솔 ${gsc ? `${gsc.end} 기준 발행 카드 ${gsc.cards}장·손볼 글 ${gsc.tips.length}개·글감 카드 맞은 말 ${items.filter((i) => i.gscHit).length}장` : '캐시 없음'} · 검색 철 ${seoDays.length}개 날·트렌드 ${trends.length}개 → 맞은 카드 ${items.filter((i) => i.seo).length}`);
+  console.log(`기준일 ${TODAY} · 서랍 ${items.length}개(${cnt}) · 깊숙이 ${deep.length} · 최근 글 ${recentPosts.length} · 블로그 ${blog.length}/인스타 ${insta.length} · 임시저장 ${td.drafts.length}(노트와 이어짐 ${draftByNote.size}) · 메일 글감 ${items.filter((i) => i.src === '메일').length} · 책장 글감 ${items.filter((i) => i.src === '책장').length} · 먼저 쓸 글 ${next.length}(이어짐 ${next.filter((x) => x.id).length}) · 월 검색수 ${vol.cards}장(검색어 ${items.filter((i) => i.kw).length}장) · 서치콘솔 ${gsc ? `${gsc.end} 기준 발행 카드 ${gsc.cards}장·손볼 글 ${gsc.tips.length}개·글감 카드 맞은 말 ${items.filter((i) => i.gscHit).length}장` : '캐시 없음'} · 인스타 숫자 ${igs ? `${igs.at} 기준 최근 글 ${igs.posts}개·발행 카드 ${igs.cards}장` : '파일 없음'} · 검색 철 ${seoDays.length}개 날·트렌드 ${trends.length}개 → 맞은 카드 ${items.filter((i) => i.seo).length}`);
   console.log('→ ' + path.relative(process.cwd(), OUT));
 })().catch((e) => { console.error(e.message); process.exit(1); });
