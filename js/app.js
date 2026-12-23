@@ -164,7 +164,7 @@ function show(d, note) {
   const at = new Date(d.at);
   const when = isNaN(at) ? '' : `${at.getMonth() + 1}월 ${at.getDate()}일 ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
   const st = d.stats || {};
-  stamp(`볼트 읽은 때 <b>${esc(when)}</b>${note ? ' · ' + esc(note) : ''} · 쓰인 노트 <b>${st.usedNotes ?? 0}</b>개 / 본문 있는 노트 ${st.withBody ?? '?'}개${d.volAt ? ` · 월 검색수 <b>${esc(fmtDay(d.volAt))}</b> 기준(네이버 검색광고 API)` : ''}${data.gsc ? ` · 구글 <b>${esc(fmtDay(data.gsc.end))}</b>까지 90일(서치콘솔)` : ''}`);
+  stamp(`볼트 읽은 때 <b>${esc(when)}</b>${note ? ' · ' + esc(note) : ''} · 쓰인 노트 <b>${st.usedNotes ?? 0}</b>개 / 본문 있는 노트 ${st.withBody ?? '?'}개${d.volAt ? ` · 월 검색수 <b>${esc(fmtDay(d.volAt))}</b> 기준(네이버 검색광고 API)` : ''}${data.gsc ? ` · 구글 <b>${esc(fmtDay(data.gsc.end))}</b>까지 90일(서치콘솔)` : ''}${d.igAt ? ` · 인스타 <b>${esc(fmtDay(d.igAt))}</b> 기준(Metricool)` : ''}`);
   $('#vol-note').hidden = !data.items.some((i) => i.vol);
   renderNext(); renderGsc(); renderWeek(); renderFilters(); renderBoard(); renderDeep(); renderRecent();
 }
@@ -233,6 +233,8 @@ function card(it, n) {
   if (it.seo && it.stage !== '발행') tags.unshift(`<span class="tag seo">🔎 ${it.seo.trend ? '지금 많이 찾음' : `${esc(it.seo.label)} D-${it.seo.left}`}</span>`);
   if (it.vol && it.stage !== '발행') tags.push(`<span class="tag vol${it.vol.g && it.vol.g.weak ? ' weak' : ''}" title="네이버 월 검색수(검색광고 API)와 검색 기대">📈 ${esc(volChip(it.vol))}</span>`);
   if (it.gsc && it.stage === '발행') tags.push(`<span class="tag vol" title="구글 서치콘솔 90일">🔎 구글 클릭 ${fmtN(it.gsc.c)} · ${it.gsc.pos}위</span>`);
+  const ig = it.stage === '발행' && it.pub.filter((p) => p.ig).pop(); // 인스타에 여러 번 나갔으면 숫자가 있는 마지막 글
+  if (ig) tags.push(`<span class="tag vol" title="인스타 숫자(Metricool)">📷 도달 ${fmtN(ig.ig.reach)}${ig.ig.saved != null ? ` · 저장 ${fmtN(ig.ig.saved)}` : ''}</span>`);
   if (it.next && it.stage !== '발행') tags.unshift(`<span class="tag nextup">👉 먼저 ${it.next}</span>`);
   if (it.draft && it.src !== '임시저장') tags.unshift('<span class="tag tdraft">✍️ 임시저장</span>');
   if (it.stage === '글감' && it.age >= OLD) tags.push(`<span class="tag old${it.age >= VERY_OLD ? ' very' : ''}">묵은 지 ${it.age}일</span>`);
@@ -314,6 +316,15 @@ function gscSec(it) {
   return '';
 }
 
+// 인스타 숫자(2026-12-23): build.js가 받아 둔 파일에서 붙인 도달·저장. 앱은 Metricool을 부르지 않는다
+const igNums = (g) => [['도달', g.reach], ['조회', g.views], ['좋아요', g.likes], ['댓글', g.comments], ['저장', g.saved]].filter(([, n]) => n != null).map(([k, n]) => `${k} ${fmtN(n)}`).join(' · ');
+function igSec(it) {
+  const l = it.pub.filter((p) => p.ig);
+  if (!l.length) return '';
+  return `${l.map((p) => `<p class="d-grade">${fmtDay(p.d)}${p.ig.reel ? ' 릴스' : ''} <b>${esc(igNums(p.ig))}</b></p>`).join('')}
+    <p class="hint">Metricool에서 ${esc(fmtDay(l[l.length - 1].ig.at))}에 받은 값이에요. 도달은 본 사람 수, 조회는 보인 횟수예요.</p>`;
+}
+
 function renderDeep() {
   $('#deep-note').textContent = `${data.deep.length}개`;
   $('#deep-list').innerHTML = data.deep.map((d) => `<li><button type="button" class="deep-item" data-deep="${esc(d.id)}">
@@ -323,7 +334,7 @@ function renderRecent() {
   const list = data.recent;
   $('#recent-list').innerHTML = list.length ? list.map((r) => `<li><span class="d">${fmtDay(r.d)}</span>
     <a href="${esc(r.u)}" target="_blank" rel="noopener">${r.k === '인스타' ? '📷' : '📝'} ${esc(r.t || r.k + ' 글')}</a>
-    <span class="link-state">${r.linked ? '노트와 이어짐' : '노트 없이'}</span>${r.gsc ? `<span class="gsc-mini">🔎 구글 노출 ${fmtN(r.gsc.i)} · 클릭 ${fmtN(r.gsc.c)} · ${r.gsc.pos}위</span>` : ''}</li>`).join('') : '<li>45일 안에 나간 글이 없어요.</li>';
+    <span class="link-state">${r.linked ? '노트와 이어짐' : '노트 없이'}</span>${r.gsc ? `<span class="gsc-mini">🔎 구글 노출 ${fmtN(r.gsc.i)} · 클릭 ${fmtN(r.gsc.c)} · ${r.gsc.pos}위</span>` : ''}${r.ig ? `<span class="gsc-mini">📷 ${r.ig.reel ? '릴스 ' : ''}${esc(igNums(r.ig))}</span>` : ''}</li>`).join('') : '<li>45일 안에 나간 글이 없어요.</li>';
 }
 
 // 보이는 순간 한 장씩 떠오름
@@ -400,6 +411,7 @@ function openItem(id) {
     sec('티스토리 임시저장', draftSec),
     sec('네이버 월 검색수', volSec(it)),
     sec('구글 검색(서치콘솔)', gscSec(it)),
+    sec('인스타 숫자', igSec(it)),
     sec('뽑힌 이유', it.picks.filter((p) => p.why).map((p) => `<p class="d-quote">${esc(p.why)}<br><span class="hint">${fmtDay(p.d)} 이번 주 글감</span></p>`).join('')),
     sec(it.file ? '노트 첫 줄' : '글 첫 줄', it.head ? `<p class="hint">${esc(it.head)}${it.len && it.file ? ` (본문 ${it.len}자)` : ''}</p>` : ''),
     sec('나간 글', it.stage === '발행' ? `<ul>${it.pub.map((p) => `<li>${fmtDay(p.d)} ${esc(p.k)} — <a href="${esc(p.u)}" target="_blank" rel="noopener">${esc(p.t || '열기')}</a></li>`).join('')}</ul>` : before),

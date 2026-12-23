@@ -121,6 +121,22 @@
 같은 계산이 두 곳(2026-11-18 점검): 등급과 줄 세우는 값은 `volcache.grade` 한 곳(`vol.g.lv`·`vol.g.r`)이고 build.js 순서 풀·app.js 정렬·칩이 그 값을 읽기만 한다. 등급 설명 글은 build.js `why`(먼저 쓸 글 줄)와 app.js `gWhy`(상세 창) 두 곳에 있다 — 눈금을 바꾸면 둘 다 본다. «10 미만» 판정 — 카드 칩은 `vol.low`(두 값 모두 10 미만), 상세 창은 값이 5일 때. 한쪽만 10 미만인 검색어는 칩은 합계, 상세는 칸별 «10 미만»(의도, 합계는 근사).
 남은 메모: 약관상 API가 끊기면 `searchvol.js --write`가 «조회 멈춤»을 알리고 카드엔 지난 값이 그대로 남는다(조회일 표시로 낡은 값 구분).
 
+새 칸(2026-12-23, 출처: 효니 말 «둘 다 붙여줘») = 인스타 숫자. 나간 글 `pub[].ig`·최근 글 `recent[].ig` `{reach,views,likes,comments,saved,at,reel?}`, 서랍 `igAt`. 원본은 `클로드작업\도구\블로그도우미\숫자-인스타지표.json`(형식 장부와 같이 씀), 붙이기는 `tools/igcache.js` 한 곳.
+
+| 흐름 | 인스타 숫자는 어떻게 되나 | 트리거 |
+|---|---|---|
+| 받기 | Metricool 커넥터는 Claude만 부름 → weekly-vault-check 4-0f가 받아 `인스타지표.js`로 합침. 앱·build는 파일만 읽음 ✓ | weekly 4-0f |
+| 파일 없음·깨짐 | 아무것도 안 붙고 나머지는 그대로 ✓ | igcache `load` |
+| 칸 이동·발행 판정 | 안 건드림. 책장에 없는 인스타 글은 «최근 나간 글»에만 넣고 노트와 안 맞춤(해시태그로 맞추면 «사고 싶은 책» 글이 노트를 발행으로 옮김) ✓ | igcache `extra` |
+| 먼저 쓸 글·검색 기대 순서·손볼 글 | 안 씀(글이 적어 우연에 끌려감, 효니에게 이렇게 말하고 진행) ✓ | — |
+| 카드 | 발행 칸만 «📷 도달 · 저장». 인스타에 여러 번 나갔으면 숫자가 있는 마지막 글, 상세 창에는 글마다 ✓ | app.js `card`·`igSec` |
+| 최근 나간 글 | 12 → 16줄(인스타가 늘어서). 구글 줄과 같은 자리 한 줄 ✓ | build.js · app.js `renderRecent` |
+| 거르기·정렬 | 칩은 정렬에 안 씀 ✓ | — |
+| 로그인·Firebase | drawer에 들어가 같이 올라감(공개 글 숫자뿐) ✓ | upload.js |
+| 옛 drawer·옛 앱 | `ig` 없으면 칩·칸 없음, 옛 앱은 모르는 칸을 무시 ✓ | app.js |
+| 새로고침·sw | VERSION v19 ✓ | sw.js |
+| 데모 | 발행 카드·최근 글(릴스)에 연습 값 ✓ | demo/drawer.json |
+
 새 화면(2026-12-22) = 📰 신문. 칸 `press/index·issues·marks·toGeulgam`, 기기 저장 `geulgam-press-seen`(읽은 최신 호)·`-cache`(마지막 받은 호), `press.local.json`·`press-moved.local.json`(gitignore).
 
 | 흐름 | 신문은 어떻게 되나 | 트리거 |
