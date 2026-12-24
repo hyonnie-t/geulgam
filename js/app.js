@@ -299,7 +299,7 @@ function renderGsc() {
   // 찾는 사람이 줄어든 글(2026-12-24): 지나간 뉴스라 손보지 않아도 되는 글
   $('#gsc-faded').hidden = !faded.length;
   $('#gsc-faded-n').textContent = `🍂 찾는 사람이 줄어 그냥 둘 글 ${faded.length}편`;
-  $('#gsc-faded-list').innerHTML = faded.map((w) => `<li><a href="${esc(w.u)}" target="_blank" rel="noopener">${esc(w.t)}</a><span>4주 노출 ${fmtN(w.from)} → ${fmtN(w.to)}, 순위는 안 내려갔어요. 다시 찾는 철이 오면 돌아와요</span></li>`).join('');
+  $('#gsc-faded-list').innerHTML = faded.map((w) => `<li><a href="${esc(w.u)}" target="_blank" rel="noopener">${esc(w.t)}</a><span>4주 노출 ${fmtN(w.from)} → ${fmtN(w.to)}, 순위 탓은 아니에요. 다시 많이 찾으면 손볼 글로 돌아올 수 있어요</span></li>`).join('');
   $('#gsc-note').textContent = `${fmtDay(g.start)}~${fmtDay(g.end)}`;
   $('#gsc-list').innerHTML = list.map((t) => {
     const k = GSC_KIND[t.kind] || GSC_KIND.near;

@@ -73,16 +73,19 @@ function splitFixed(m, cache, fixed) {
   return { map, watch: watch.sort((a, b) => (a.d < b.d ? 1 : -1)) };
 }
 // 찾는 사람이 줄어든 글 가르기(2026-12-24, 출처: 효니 말 «글감 서랍이나 이런 거에는 활용 안 해?»): 노출이 반 넘게 줄었는데 순위는 그대로면
-// 글 탓이 아니라 뉴스·철이 지나간 것이라 손볼 글에서 뺀다. 다시 찾는 철이 오면 최근 노출이 늘어 저절로 돌아온다.
+// 글 탓이 아니라 뉴스·철이 지나간 것이라 손볼 글에서 뺀다. 다시 많이 찾으면 최근 노출이 늘어 저절로 돌아온다.
+// 견줄 때는 앞 28일 두 번 중 노출이 많았던 쪽을 쓴다(바로 앞 28일만 보면 뉴스가 지난 4주 뒤에 도로 뜬다 — 검토 지적). prev2가 없으면 prev만.
+// 고친 적 있는 글은 뺀다(노출이 준 것이 고친 탓인지 뉴스 탓인지 못 가른다).
 // 순위가 내려갔거나 최근 노출이 0이면(색인 문제일 수 있음) 빼지 않는다. 눈금은 Claude 판단.
 const FADE = { prevMinI: 50, ratio: 0.5, posSlack: 2 };
-function splitFaded(m, cache) {
+function splitFaded(m, cache, fixed = new Map()) {
   const t = cache.trend, map = new Map(m), faded = [];
   if (!t || !t.now || !t.prev) return { map, faded };
-  const now = index(t.now), prev = index(t.prev);
+  const now = index(t.now), before = [t.prev, t.prev2].filter(Boolean).map(index);
   for (const k of m.keys()) {
-    if (!now.has(k) || !prev.has(k)) continue;
-    const a = fin(prev.get(k)), b = fin(now.get(k));
+    const olds = before.map((x) => x.get(k)).filter(Boolean).map(fin).sort((x, y) => y.i - x.i);
+    if (fixed.has(k) || !now.has(k) || !olds.length) continue;
+    const a = olds[0], b = fin(now.get(k));
     if (a.i < FADE.prevMinI || !b.i || b.i > a.i * FADE.ratio || b.pos > a.pos + FADE.posSlack) continue;
     map.delete(k); faded.push({ k, from: a.i, to: b.i, pos: b.pos });
   }
@@ -146,7 +149,7 @@ function attach(items, recent, posts, cache = load(), fixed = loadFixed()) {
   for (const r of recent) if (r.k === '블로그' && r.u) { const s = stat(m, [r.u], 0); if (s) { delete s.q; r.gsc = s; } }
   const sp = splitFixed(m, cache, fixed);
   const watch = sp.watch.map(({ k, d, until }) => { const p = posts.find((x) => x.u && normUrl(x.u) === k); return p ? { u: p.u, t: p.t, d, until } : null; }).filter(Boolean);
-  const fd = splitFaded(sp.map, cache);
+  const fd = splitFaded(sp.map, cache, fixed);
   const faded = fd.faded.map(({ k, from, to, pos }) => { const p = posts.find((x) => x.k === '블로그' && x.u && normUrl(x.u) === k); return p ? { u: p.u, t: p.t, from, to, pos } : null; }).filter(Boolean);
   return { at: cache.at, start: cache.start, end: cache.end, total: cache.total, tips: tips(fd.map, posts), watch, faded, cards };
 }
