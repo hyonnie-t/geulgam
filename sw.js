@@ -1,5 +1,5 @@
 // 앱 파일만 캐시한다(네트워크 먼저). 서랍 자료(Firebase·drawer.local.json)는 캐시하지 않는다.
-const VERSION = 'geulgam-v19';
+const VERSION = 'geulgam-v20';
 const FILES = ['./', 'index.html', 'css/app.css', 'css/press.css', 'js/app.js', 'js/press.js', 'js/fb.js', 'js/vendor/lucian-icons/runtime.js', 'js/vendor/lucian-icons/refresh.js', 'js/vendor/lucian-icons/copy.js', 'manifest.webmanifest', 'icons/icon.svg', 'img/geulgam-empty.webp'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

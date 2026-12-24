@@ -158,7 +158,7 @@ function show(d, note) {
     items: arr(d.items).map((i) => ({ ...i, where: arr(i.where), picks: arr(i.picks), used: arr(i.used), pub: arr(i.pub), kw: arr(i.kw), vol: i.vol ? { ...i.vol, kws: arr(i.vol.kws) } : undefined,
       gsc: i.gsc ? { ...i.gsc, q: arr(i.gsc.q) } : undefined, gscHit: i.gscHit ? arr(i.gscHit) : undefined })),
     deep: arr(d.deep), recent: arr(d.recent), week: { ...(d.week || {}), ids: arr(d.week && d.week.ids) },
-    gsc: d.gsc ? { ...d.gsc, tips: arr(d.gsc.tips).map((t) => ({ ...t, q: arr(t.q) })), watch: arr(d.gsc.watch) } : undefined,
+    gsc: d.gsc ? { ...d.gsc, tips: arr(d.gsc.tips).map((t) => ({ ...t, q: arr(t.q) })), watch: arr(d.gsc.watch), faded: arr(d.gsc.faded) } : undefined,
   };
   applyView();
   const at = new Date(d.at);
@@ -287,14 +287,19 @@ function gscAsk(t) {
   return `블로그 글 «${t.t}»(${t.u})가 구글에서 ${q}로 보이는데 덜 눌려. 제목·첫 문장에 그 말을 넣은 고친본 만들어줘`;
 }
 function renderGsc() {
-  const g = data.gsc, list = g ? g.tips : [], watch = g ? g.watch : [];
-  $('#gsc').hidden = !list.length && !watch.length;
-  if (!list.length && !watch.length) return;
+  const g = data.gsc, list = g ? g.tips : [], watch = g ? g.watch : [], faded = g ? g.faded : [];
+  const none = !list.length && !watch.length && !faded.length;
+  $('#gsc').hidden = none;
+  if (none) return;
   $('#gsc-hint').textContent = list.length ? '구글 서치콘솔에서 골랐어요. 사람들이 친 말을 제목·첫 문장에 넣으면 더 눌리고 더 올라가기 쉬워요.' : '지금 손볼 글이 없어요.';
   // 고친 글(2026-12-22): 4주치 자료가 쌓일 때까지 카드 대신 여기에 접어 둔다
   $('#gsc-watch').hidden = !watch.length;
   $('#gsc-watch-n').textContent = `🌱 고치고 지켜보는 글 ${watch.length}편`;
   $('#gsc-watch-list').innerHTML = watch.map((w) => `<li><a href="${esc(w.u)}" target="_blank" rel="noopener">${esc(w.t)}</a><span>${esc(fmtDay(w.d))}에 고침 · ${esc(fmtDay(w.until))} 자료까지 차면 다시 재요</span></li>`).join('');
+  // 찾는 사람이 줄어든 글(2026-12-24): 지나간 뉴스라 손보지 않아도 되는 글
+  $('#gsc-faded').hidden = !faded.length;
+  $('#gsc-faded-n').textContent = `🍂 찾는 사람이 줄어 그냥 둘 글 ${faded.length}편`;
+  $('#gsc-faded-list').innerHTML = faded.map((w) => `<li><a href="${esc(w.u)}" target="_blank" rel="noopener">${esc(w.t)}</a><span>4주 노출 ${fmtN(w.from)} → ${fmtN(w.to)}, 순위는 안 내려갔어요. 다시 찾는 철이 오면 돌아와요</span></li>`).join('');
   $('#gsc-note').textContent = `${fmtDay(g.start)}~${fmtDay(g.end)}`;
   $('#gsc-list').innerHTML = list.map((t) => {
     const k = GSC_KIND[t.kind] || GSC_KIND.near;
