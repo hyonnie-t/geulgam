@@ -143,10 +143,13 @@ async function write(force) {
     since[d] = toPages(await g(['page']), await g(['page', 'query']));
   }
   const pages = toPages(byPage, byPQ);
+  // 최근 28일과 그 앞 28일 두 번(2026-12-24): 찾는 사람이 줄어든 글(지나간 뉴스)을 손볼 글에서 가려내는 데 쓴다(gsccache splitFaded)
+  const span = async (s, e) => ({ start: s, end: e, pages: toPages(await api(tok, 'POST', `${SITES}/${encodeURIComponent(site)}/searchAnalytics/query`, { startDate: s, endDate: e, dimensions: ['page'], rowLimit: 5000, dataState: 'final' }).then((j) => j.rows || []), []) });
+  const trend = { now: await span(addDays(E, -27), E), prev: await span(addDays(E, -55), addDays(E, -28)), prev2: await span(addDays(E, -83), addDays(E, -56)) };
   const cache = {
     v: 1, at: today, site, start: ymd(start), end: ymd(end),
     total: byDate.reduce((s, r) => ({ c: s.c + r.clicks, i: s.i + r.impressions }), { c: 0, i: 0 }),
-    pages, since, queries: byQuery.map((r) => ({ q: r.keys[0], ...row(r) })).sort((a, b) => b.i - a.i).slice(0, 300),
+    pages, since, trend, queries: byQuery.map((r) => ({ q: r.keys[0], ...row(r) })).sort((a, b) => b.i - a.i).slice(0, 300),
     days: byDate.map((r) => ({ d: r.keys[0], c: r.clicks, i: r.impressions })),
     device: byDevice.map((r) => ({ k: r.keys[0], ...row(r) })),
   };

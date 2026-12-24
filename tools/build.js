@@ -477,7 +477,7 @@ const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
   const out = {
     v: 1,
     volAt: vol.at || undefined,
-    gsc: gsc ? { at: gsc.at, start: gsc.start, end: gsc.end, total: gsc.total, tips: gsc.tips, watch: gsc.watch } : undefined,
+    gsc: gsc ? { at: gsc.at, start: gsc.start, end: gsc.end, total: gsc.total, tips: gsc.tips, watch: gsc.watch, faded: gsc.faded } : undefined,
     igAt: igs ? igs.at : undefined,
     at: new Date().toISOString(),
     today: TODAY,
